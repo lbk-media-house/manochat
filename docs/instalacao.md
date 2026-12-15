@@ -49,12 +49,19 @@ Espere três serviços em execução, chamados `web`, `worker` e `db`, e uma res
 
 ## 4. Pare e retome
 
+Para interromper a demonstração mantendo os dados, execute o comando abaixo.
+
 ```bash
 docker compose --env-file .env.demo stop
-docker compose --env-file .env.demo start db web worker
 ```
 
-Para reconstruir ou aplicar migrações, execute outra vez o instalador do mesmo ambiente. Ele conserva o cadastro e as regras. Guarde uma [cópia de segurança](operacao.md) antes de atualizar. Evite opções que removem volumes, como `down -v`.
+Para retomar a demonstração, execute o instalador outra vez na mesma pasta. Ele recria o serviço temporário de preparação que os demais serviços exigem na partida.
+
+```bash
+bash install.sh
+```
+
+Para a conta conectada, use `.env.live` no comando de parada e `bash install.sh live` para retomar. O instalador conserva o cadastro e as regras. Guarde uma [cópia de segurança](operacao.md) antes de atualizar. Evite opções que removem volumes, como `down -v`.
 
 ## Diagnóstico
 
