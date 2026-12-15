@@ -1,0 +1,9 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: manochat
+  description: "Respostas por palavra-chave no Instagram"
+spec:
+  type: service
+  lifecycle: experimental
+  owner: lbk-media-house

@@ -1,0 +1,166 @@
+import { pgTable, uuid, text, boolean, integer, timestamp, jsonb, uniqueIndex, index } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+
+export const accounts = pgTable('accounts', {
+  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+  igUserId: text('ig_user_id').notNull().unique(),
+  igUsername: text('ig_username').notNull(),
+  igAccessToken: text('ig_access_token').notNull(),
+  tokenExpiresAt: timestamp('token_expires_at', { withTimezone: true }),
+  metaAppId: text('meta_app_id').notNull(),
+  webhookVerifyToken: text('webhook_verify_token').notNull(),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+});
+
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+  email: text('email').notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  name: text('name'),
+  totpSecret: text('totp_secret'),
+  totpEnabled: boolean('totp_enabled').notNull().default(false),
+  totpBackupCodes: text('totp_backup_codes').array(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+});
+
+export const totpSetupPending = pgTable('totp_setup_pending', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  secretEncrypted: text('secret_encrypted').notNull(),
+  backupCodesHashed: text('backup_codes_hashed').array().notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull()
+});
+
+export const keywords = pgTable('keywords', {
+  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+  accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  primaryTerm: text('primary_term').notNull(),
+  variations: text('variations').array().notNull().default(sql`'{}'::text[]`),
+  mediaId: text('media_id'),
+  dmMessage: text('dm_message').notNull(),
+  replyText: text('reply_text'),
+  isActive: boolean('is_active').notNull().default(true),
+  fuzzyEnabled: boolean('fuzzy_enabled').notNull().default(true),
+  timesSent: integer('times_sent').notNull().default(0),
+  lastSentAt: timestamp('last_sent_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+}, t => ({
+  accountTermMediaUnique: uniqueIndex('keywords_account_term_media_unique')
+    .on(t.accountId, t.primaryTerm, sql`coalesce(media_id, '')`),
+  variationsGin: index('keywords_variations_gin').using('gin', t.variations),
+  accountActive: index('keywords_account_active').on(t.accountId).where(sql`is_active = true`)
+}));
+
+export const igMedia = pgTable('ig_media', {
+  id: text('id').primaryKey(),
+  accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  permalink: text('permalink').notNull(),
+  shortcode: text('shortcode').notNull(),
+  mediaType: text('media_type'),
+  caption: text('caption'),
+  postedAt: timestamp('posted_at', { withTimezone: true }),
+  syncedAt: timestamp('synced_at', { withTimezone: true }).notNull().defaultNow()
+}, t => ({
+  accountShortcode: index('ig_media_account_shortcode').on(t.accountId, t.shortcode),
+  accountPosted: index('ig_media_account_posted').on(t.accountId, t.postedAt.desc())
+}));
+
+export const events = pgTable('events', {
+  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+  accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  eventType: text('event_type').notNull(),
+  metaEventId: text('meta_event_id'),
+  metaObjectId: text('meta_object_id'),
+  fromIgUserId: text('from_ig_user_id').notNull(),
+  fromUsername: text('from_username'),
+  rawText: text('raw_text'),
+  matchedKeywordId: uuid('matched_keyword_id').references(() => keywords.id, { onDelete: 'set null' }),
+  status: text('status').notNull(),
+  statusDetail: text('status_detail'),
+  dmSentAt: timestamp('dm_sent_at', { withTimezone: true }),
+  replySentAt: timestamp('reply_sent_at', { withTimezone: true }),
+  metaDmMessageId: text('meta_dm_message_id'),
+  decisionReason: text('decision_reason'),
+  decisionSignals: jsonb('decision_signals'),
+  forceRequested: boolean('force_requested'),
+  rawPayload: jsonb('raw_payload').notNull(),
+  receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+  processedAt: timestamp('processed_at', { withTimezone: true })
+}, t => ({
+  metaEventIdUnique: uniqueIndex('events_meta_event_id_unique').on(t.accountId, t.metaEventId),
+  accountReceived: index('events_account_received').on(t.accountId, t.receivedAt.desc()),
+  status: index('events_status').on(t.status),
+  keyword: index('events_keyword').on(t.matchedKeywordId).where(sql`matched_keyword_id IS NOT NULL`),
+  dmMessageId: index('events_dm_message_id').on(t.metaDmMessageId).where(sql`meta_dm_message_id IS NOT NULL`),
+  echoLookup: index('events_echo_lookup').on(t.accountId, t.metaObjectId, t.eventType, t.status, t.receivedAt.desc())
+}));
+
+export const dedupSends = pgTable('dedup_sends', {
+  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+  accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  fromIgUserId: text('from_ig_user_id').notNull(),
+  metaObjectId: text('meta_object_id').notNull(),
+  keywordId: uuid('keyword_id').notNull().references(() => keywords.id, { onDelete: 'cascade' }),
+  sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow()
+}, t => ({
+  unique: uniqueIndex('dedup_sends_unique').on(t.accountId, t.fromIgUserId, t.metaObjectId, t.keywordId),
+  userRecent: index('dedup_sends_user_recent').on(t.accountId, t.fromIgUserId, t.sentAt.desc()),
+  userKeyword: index('dedup_sends_user_keyword').on(t.accountId, t.fromIgUserId, t.keywordId)
+}));
+
+export const authAttempts = pgTable('auth_attempts', {
+  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+  email: text('email').notNull(),
+  ip: text('ip'),
+  success: boolean('success').notNull(),
+  attemptedAt: timestamp('attempted_at', { withTimezone: true }).notNull().defaultNow()
+}, t => ({
+  emailRecent: index('auth_attempts_email_recent').on(t.email, t.attemptedAt.desc()),
+  ipRecent: index('auth_attempts_ip_recent').on(t.ip, t.attemptedAt.desc())
+}));
+
+export const settings = pgTable('settings', {
+  accountId: uuid('account_id').primaryKey().references(() => accounts.id, { onDelete: 'cascade' }),
+  globalUserCooldownH: integer('global_user_cooldown_h'),
+  defaultReplyText: text('default_reply_text'),
+  intentGuardEnabled: boolean('intent_guard_enabled').notNull().default(true),
+  conversationWindowH: integer('conversation_window_h').notNull().default(24),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+});
+
+export const moderatedMedia = pgTable('moderated_media', {
+  mediaId: text('media_id').primaryKey(),
+  accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  enabled: boolean('enabled').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+}, t => ({
+  accountEnabled: index('moderated_media_account_enabled').on(t.accountId).where(sql`enabled = true`)
+}));
+
+export const moderationActions = pgTable('moderation_actions', {
+  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+  accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  mediaId: text('media_id').notNull(),
+  commentId: text('comment_id').notNull().unique(),
+  fromUsername: text('from_username'),
+  commentText: text('comment_text'),
+
+  verdict: text('verdict').notNull(),
+  hiddenAt: timestamp('hidden_at', { withTimezone: true }),
+
+  hiddenBy: text('hidden_by'),
+  undoneAt: timestamp('undone_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+}, t => ({
+  accountCreated: index('moderation_actions_account_created').on(t.accountId, t.createdAt.desc()),
+  mediaCreated: index('moderation_actions_media_created').on(t.mediaId, t.createdAt.desc())
+}));
+
+export type Account = typeof accounts.$inferSelect;
+export type Keyword = typeof keywords.$inferSelect;
+export type IgMedia = typeof igMedia.$inferSelect;
+export type Event = typeof events.$inferSelect;
+export type ModeratedMedia = typeof moderatedMedia.$inferSelect;
+export type ModerationAction = typeof moderationActions.$inferSelect;

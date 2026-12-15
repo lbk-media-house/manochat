@@ -1,0 +1,129 @@
+import { db, accounts, settings, users } from '@/lib/db';
+import { eq } from 'drizzle-orm';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+import { Settings as SettingsIcon, AtSign, Sliders, ShieldOff } from 'lucide-react';
+import { updateSettings, rotateToken, revokeToken } from './actions';
+import { SecuritySection } from '@/components/security-section';
+import { Textarea } from '@/components/ui/textarea';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
+import { redirect } from 'next/navigation';
+import { Label } from '@/components/ui/label';
+
+export const dynamic = 'force-dynamic';
+
+export default async function SettingsPage({searchParams}: {searchParams:Promise<{connection?:string}>}) {
+  const connection = (await searchParams).connection;
+  const [acc] = await db.select().from(accounts).limit(1);
+  if (!acc) return <p>Nenhuma conta cadastrada. Execute o instalador.</p>;
+  const [s] = await db.select().from(settings).where(eq(settings.accountId, acc.id)).limit(1);
+
+  const session = await getServerSession(authOptions);
+  let totpEnabled = false;
+  let backupRemaining = 0;
+  if (session?.user?.email) {
+    const [u] = await db.select().from(users).where(eq(users.email, session.user.email)).limit(1);
+    if (u) {
+      totpEnabled = u.totpEnabled;
+      backupRemaining = u.totpBackupCodes?.length ?? 0;
+    }
+  }
+
+  async function saveSettings(formData: FormData) {
+    'use server';
+    const cooldown = formData.get('cooldown')?.toString();
+    const rawWindow = parseInt((formData.get('conversationWindowH') as string) ?? '');
+    const conversationWindowH = Number.isFinite(rawWindow) ? Math.min(168, Math.max(1, rawWindow)) : 24;
+    await updateSettings(acc.id, {
+      globalUserCooldownH: cooldown ? parseInt(cooldown) : null,
+      defaultReplyText: formData.get('defaultReply')?.toString() || null,
+      intentGuardEnabled: formData.get('intentGuardEnabled') === 'on',
+      conversationWindowH
+    });
+  }
+
+  async function saveToken(formData: FormData) {
+    'use server';
+    const t = formData.get('token')?.toString();
+    if (!t) return;
+    try { await rotateToken(acc.id, t); }
+    catch { redirect('/settings?connection=failed'); }
+    redirect('/settings?connection=ok');
+  }
+
+  async function doRevoke() {
+    'use server';
+    await revokeToken(acc.id);
+  }
+
+  return (
+    <div className="space-y-6 max-w-2xl">
+      <h1 className="text-xl font-semibold flex items-center gap-2"><SettingsIcon className="w-5 h-5 text-muted-foreground" /> Configurações</h1>
+
+      <Card className="gap-4 p-6">
+        <h2 className="font-semibold flex items-center gap-2"><AtSign className="w-4 h-4 text-muted-foreground" /> Conta Instagram</h2>
+        <p className="text-sm break-words">@{acc.igUsername} / {acc.isActive ? 'Ativa' : 'Desativada'}</p>
+        {process.env.MANOCHAT_MODE === 'demo' ? <p>Você está em uma demonstração local. Nenhuma mensagem sai desta instalação.</p> : <>
+          <p className="text-sm">Confira o acesso no painel da Meta e substitua o token antes do vencimento. O novo token deve pertencer à mesma conta.</p>
+          {connection === 'failed' && <p role="alert" className="text-destructive">O token não foi aceito. Confira a conta e as permissões na Meta.</p>}
+          {connection === 'ok' && <p role="status">Token atualizado para esta conta.</p>}
+          <form action={saveToken} className="flex flex-wrap gap-2">
+            <Label htmlFor="token">Novo token da conta</Label>
+            <Input id="token" name="token" type="password" autoComplete="off" required />
+            <Button type="submit">Validar e conectar</Button>
+          </form>
+          <form action={doRevoke}>
+            <Button type="submit" variant="outline" disabled={!acc.isActive}><ShieldOff/> Desconectar localmente</Button>
+            <p className="mt-2 text-sm">Isso interrompe os envios. Para revogar o acesso também no Instagram, remova a integração na Meta.</p>
+          </form>
+        </>}
+      </Card>
+      <SecuritySection enabled={totpEnabled} remainingBackupCodes={backupRemaining} />
+
+      <Card className="gap-0 p-6">
+        <form action={saveSettings} className="space-y-4">
+          <h2 className="font-semibold flex items-center gap-2"><Sliders className="w-4 h-4 text-muted-foreground" /> Comportamento global</h2>
+          <div className="space-y-1.5">
+            <Label htmlFor="cooldown">Cooldown global por usuário (horas)</Label>
+            <Input id="cooldown" name="cooldown" type="number" min="0" max="720" defaultValue={s?.globalUserCooldownH ?? ''} placeholder="vazio = desligado" className="w-32" />
+            <p className="text-xs text-muted-foreground">Máximo 1 DM por usuário neste intervalo, independente da palavra/post.</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="defaultReply">Comentário público padrão</Label>
+            <Textarea id="defaultReply" name="defaultReply" rows={2} defaultValue={s?.defaultReplyText ?? ''} placeholder="Usado quando a palavra não tem um comentário próprio" />
+          </div>
+          <div className="flex items-center gap-3">
+            <Checkbox
+              value="on"
+              id="intentGuardEnabled"
+              name="intentGuardEnabled"
+              defaultChecked={s?.intentGuardEnabled ?? true}
+              className="size-4"
+            />
+            <Label htmlFor="intentGuardEnabled">
+              Segurar envios em conversa (camada de intenção)
+            </Label>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="conversationWindowH">
+              Janela de conversa (horas)
+            </Label>
+            <Input
+              id="conversationWindowH"
+              name="conversationWindowH"
+              type="number"
+              min="1"
+              max="168"
+              defaultValue={s?.conversationWindowH ?? 24}
+              className="w-32"
+            />
+          </div>
+          <Button type="submit">Salvar</Button>
+        </form>
+      </Card>
+    </div>
+  );
+}

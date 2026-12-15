@@ -1,0 +1,54 @@
+import { logger } from '@/lib/logger';
+
+export const LLM_TIMEOUT_MS = 5_000;
+
+export interface AskParams {
+  system: string;
+  user: string;
+  maxTokens: number;
+}
+
+export async function ask({ system, user, maxTokens }: AskParams): Promise<string | null> {
+  if (process.env.MANOCHAT_MODE !== 'live') return null;
+  const baseUrl = process.env.LLM_BASE_URL;
+  const apiKey = process.env.LLM_API_KEY;
+  const model = process.env.LLM_MODEL;
+
+  if (!baseUrl?.startsWith('https://') || !apiKey || !model) {
+
+    return null;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), LLM_TIMEOUT_MS);
+
+  try {
+    const res = await fetch(`${baseUrl}/v1/chat/completions`, {
+      method: 'POST', redirect: 'error',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model,
+        max_tokens: maxTokens,
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: user }
+        ]
+      })
+    });
+
+    if (!res.ok) {
+      logger.warn({ status: res.status }, 'LLM respondeu erro');
+      return null;
+    }
+
+    const body = await res.json() as { choices?: { message?: { content?: string } }[] };
+    const content = body.choices?.[0]?.message?.content;
+    return typeof content === 'string' ? content : null;
+  } catch (err) {
+    logger.warn({ err }, 'LLM falhou');
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}

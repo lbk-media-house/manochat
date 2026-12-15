@@ -1,0 +1,51 @@
+import 'dotenv/config';
+import {z} from 'zod';
+import bcrypt from 'bcryptjs';
+import {sql} from 'drizzle-orm';
+import {db, accounts, users, settings, keywords} from '@/lib/db';
+import {encrypt, decrypt} from '@/lib/crypto';
+import {identify} from '@/lib/ig/connection';
+
+async function setup() {
+  const mode = z.enum(['demo','live']).parse(process.env.MANOCHAT_MODE);
+  const demo = mode === 'demo';
+  const key = z.string().regex(/^[a-f0-9]{64}$/i).parse(process.env.MASTER_KEY);
+  const verify = z.string().min(32).parse(process.env.IG_WEBHOOK_VERIFY_TOKEN);
+  const appId = demo ? 'demo' : z.string().regex(/^\d+$/).parse(process.env.META_APP_ID);
+  const rows = await db.select().from(accounts).limit(2);
+  const current = rows[0];
+  if (rows.length > 1 || (current && (current.metaAppId !== appId || (current.igUserId === 'demo') !== demo))) {
+    throw new Error('Esta base já está associada a outra instalação.');
+  }
+  if (current) decrypt(current.igAccessToken);
+  const newToken = process.env.IG_ACCESS_TOKEN?.trim();
+  const token = demo ? crypto.randomUUID() : newToken;
+  const identity = demo ? { user_id: 'demo', username:'conta_exemplo' } :
+    !current && token ? await identify(token) : null;
+  if (!current && !identity) throw new Error('Token inicial necessário');
+  const admin = await db.select({id:users.id}).from(users).limit(1);
+  await db.transaction(async tx => {
+    if (!admin.length) {
+      const email = z.string().email().parse(process.env.ADMIN_EMAIL).toLowerCase();
+      const password = z.string().min(14).refine(v=>Buffer.byteLength(v)<=72).parse(process.env.ADMIN_PASSWORD);
+      if (password === key) throw new Error('Use valores independentes');
+      await tx.insert(users).values({email, name:'Administrador', passwordHash:await bcrypt.hash(password,12)});
+    }
+    if (!current && identity && token) {
+      const [account] = await tx.insert(accounts).values({igUserId:identity.user_id,
+        igUsername:identity.username, igAccessToken:encrypt(token), tokenExpiresAt:null,
+        metaAppId:appId, webhookVerifyToken:verify}).returning();
+      await tx.insert(settings).values({accountId:account.id});
+      if (demo) await tx.insert(keywords).values({accountId:account.id, primaryTerm:'guia',
+        dmMessage:'Seu guia de exemplo está em https://example.org/guia', fuzzyEnabled:false});
+    } else if (current && current.webhookVerifyToken !== verify) {
+      await tx.update(accounts).set({webhookVerifyToken:verify});
+    }
+    await tx.execute(sql`create table if not exists ops_heartbeat (name text primary key, at timestamptz not null default now())`);
+  });
+}
+setup().then(()=>{console.log('Cadastro inicial verificado.');process.exit(0)}).catch((error:unknown)=>{
+  const fields = error instanceof z.ZodError ? ' Confira os formatos do cadastro, chaves e dados do app.' : '';
+  console.error('Não foi possível iniciar. Confira o modo, a base, as chaves e o acesso ao Instagram.' + fields);
+  process.exit(1);
+});

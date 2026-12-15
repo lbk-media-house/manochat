@@ -1,0 +1,247 @@
+import { db, events as eventsTable, accounts as accountsTable, keywords as kwTable, dedupSends, settings as settingsTable, igMedia, moderatedMedia, moderationActions } from '@/lib/db';
+import { eq, and, gt, sql } from 'drizzle-orm';
+import { matchKeyword } from '@/lib/matching/match';
+import { sendDmToCommenter, sendDmToUser, postCommentOnMedia, setCommentHidden, MetaError } from '@/lib/meta/client';
+import { decrypt } from '@/lib/crypto';
+import { getKeywordsFor, keywordsForMedia } from '../keyword-cache';
+import { logger } from '@/lib/logger';
+import { buildSignals } from '@/lib/intent/signals';
+import { decide } from '@/lib/intent/gate';
+import { classifyIntent } from '@/lib/llm/classifier';
+import { moderateComment } from '@/lib/llm/moderator';
+
+export async function processEvent(eventId: string, opts: { force?: boolean } = {}): Promise<void> {
+  let decisionReasonForSend = 'intencao_clara';
+
+  const [event] = await db.select().from(eventsTable).where(eq(eventsTable.id, eventId)).limit(1);
+  if (!event) { logger.warn({ eventId }, 'event not found'); return; }
+  if (event.status !== 'pending') { logger.info({ eventId, status: event.status }, 'event already processed'); return; }
+
+  const force = Boolean(opts.force || event.forceRequested);
+  if (force) logger.info({ eventId, fromPayload: Boolean(opts.force), fromRow: Boolean(event.forceRequested) }, 'processando evento liberado manualmente');
+
+  const [acc] = await db.select().from(accountsTable).where(eq(accountsTable.id, event.accountId)).limit(1);
+  if (!acc) throw new Error(`account ${event.accountId} not found`);
+
+  if (!acc.isActive) {
+    await db.update(eventsTable).set({status: 'matched_failed', statusDetail: 'Conta desativada', processedAt: new Date()}).where(eq(eventsTable.id, eventId));
+    return;
+  }
+  if (event.fromIgUserId === acc.igUserId) {
+    await db.update(eventsTable).set({ status: 'self_ignored', forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
+    return;
+  }
+
+  if (!event.rawText) {
+    await db.update(eventsTable).set({ status: 'no_match', statusDetail: 'no text', forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
+    return;
+  }
+
+  if (event.eventType === 'comment' && event.metaEventId && event.metaObjectId && !force) {
+    const [moderated] = await db.select().from(moderatedMedia).where(and(
+      eq(moderatedMedia.mediaId, event.metaObjectId),
+      eq(moderatedMedia.enabled, true)
+    )).limit(1);
+
+    if (moderated) {
+      const [previous] = await db.select().from(moderationActions)
+        .where(eq(moderationActions.commentId, event.metaEventId)).limit(1);
+
+      if (previous?.verdict === 'ocultado') {
+        await db.update(eventsTable).set({
+          status: 'moderated',
+          statusDetail: previous.hiddenAt ? 'ocultado pela IA' : 'falha ao ocultar na Graph API',
+          forceRequested: null,
+          processedAt: new Date()
+        }).where(eq(eventsTable.id, eventId));
+        return;
+      }
+
+      if (!previous) {
+        const [media] = await db.select({ caption: igMedia.caption, mediaType: igMedia.mediaType })
+          .from(igMedia).where(eq(igMedia.id, event.metaObjectId)).limit(1);
+
+        const payload = event.rawPayload as { value?: { parent_id?: unknown } } | null;
+
+        const verdict = await moderateComment({
+          text: event.rawText,
+          caption: media?.caption ?? null,
+          mediaType: media?.mediaType ?? null,
+          isReply: Boolean(payload?.value?.parent_id)
+        });
+        const vaiOcultar = verdict === 'ocultar';
+
+        await db.insert(moderationActions).values({
+          accountId: event.accountId,
+          mediaId: event.metaObjectId,
+          commentId: event.metaEventId,
+          fromUsername: event.fromUsername,
+          commentText: event.rawText,
+          verdict: vaiOcultar ? 'ocultado' : 'mantido',
+          hiddenAt: null
+        }).onConflictDoNothing();
+
+        if (vaiOcultar) {
+          let detail = 'ocultado pela IA';
+          try {
+            await setCommentHidden(event.metaEventId, true, decrypt(acc.igAccessToken));
+            await db.update(moderationActions).set({ hiddenAt: new Date(), hiddenBy: 'ia' })
+              .where(eq(moderationActions.commentId, event.metaEventId));
+          } catch (err) {
+            logger.warn({ err, eventId }, 'falha ao ocultar comentário');
+            detail = 'falha ao ocultar na Graph API';
+          }
+
+          await db.update(eventsTable).set({
+            status: 'moderated',
+            statusDetail: detail,
+            forceRequested: null,
+            processedAt: new Date()
+          }).where(eq(eventsTable.id, eventId));
+          return;
+        }
+      }
+    }
+  }
+
+  const kws = await getKeywordsFor(event.accountId);
+  const mediaId = event.eventType === 'comment' ? event.metaObjectId : null;
+  const match = matchKeyword(event.rawText, keywordsForMedia(kws, mediaId));
+  if (!match) {
+    await db.update(eventsTable).set({ status: 'no_match', forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
+    return;
+  }
+  const matched = match.keyword;
+
+  const [setting] = await db.select().from(settingsTable).where(eq(settingsTable.accountId, event.accountId)).limit(1);
+
+  const guardEnabled = setting?.intentGuardEnabled ?? true;
+  if (guardEnabled && !force) {
+    const signals = await buildSignals({
+      accountId: event.accountId,
+      fromIgUserId: event.fromIgUserId,
+      eventType: event.eventType,
+      match,
+      conversationWindowH: setting?.conversationWindowH ?? 24
+    });
+
+    const decision = decide(signals);
+
+    let holdReason: string | null = null;
+    let sendReason: string = 'intencao_clara';
+
+    if (decision.action === 'hold') {
+      holdReason = decision.reason;
+    } else if (decision.action === 'gray') {
+      const verdict = await classifyIntent({
+        text: event.rawText,
+        keyword: matched.primaryTerm,
+        channel: signals.channel
+      });
+      if (verdict === 'pedido') {
+        sendReason = 'classificador_pedido';
+      } else {
+        holdReason = 'classificador_conversa';
+      }
+    } else {
+      sendReason = decision.reason;
+    }
+
+    if (holdReason) {
+      logger.info({ eventId, reason: holdReason, keywordId: matched.id }, 'evento segurado pelo guard de intenção');
+      await db.update(eventsTable).set({
+        status: 'held',
+        decisionReason: holdReason,
+        decisionSignals: signals,
+        matchedKeywordId: matched.id,
+        forceRequested: null,
+        processedAt: new Date()
+      }).where(eq(eventsTable.id, eventId));
+      return;
+    }
+
+    decisionReasonForSend = sendReason;
+  }
+
+  const dedupKey = { accountId: event.accountId, fromIgUserId: event.fromIgUserId, metaObjectId: event.metaObjectId ?? '', keywordId: matched.id };
+  if (!force) {
+    const [dup] = await db.select().from(dedupSends).where(and(
+      eq(dedupSends.accountId, dedupKey.accountId),
+      eq(dedupSends.fromIgUserId, dedupKey.fromIgUserId),
+      eq(dedupSends.metaObjectId, dedupKey.metaObjectId),
+      eq(dedupSends.keywordId, dedupKey.keywordId)
+    )).limit(1);
+    if (dup) {
+      await db.update(eventsTable).set({ status: 'deduped', statusDetail: 'user+post+keyword', matchedKeywordId: matched.id, forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
+      return;
+    }
+  }
+
+  if (setting?.globalUserCooldownH) {
+    const since = new Date(Date.now() - setting.globalUserCooldownH * 3600_000);
+    const [recent] = await db.select().from(dedupSends).where(and(
+      eq(dedupSends.accountId, event.accountId),
+      eq(dedupSends.fromIgUserId, event.fromIgUserId),
+      gt(dedupSends.sentAt, since)
+    )).limit(1);
+    if (recent) {
+      await db.update(eventsTable).set({ status: 'deduped', statusDetail: `cooldown ${setting.globalUserCooldownH}h`, matchedKeywordId: matched.id, forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
+      return;
+    }
+  }
+
+  const accessToken = decrypt(acc.igAccessToken);
+
+  let dmRes: { messageId: string };
+  try {
+    if (event.eventType === 'comment' && event.metaEventId) {
+      dmRes = await sendDmToCommenter(event.metaEventId, matched.dmMessage, accessToken);
+    } else {
+      dmRes = await sendDmToUser(event.fromIgUserId, matched.dmMessage, accessToken);
+    }
+  } catch (err) {
+    if (err instanceof MetaError && err.isRateLimit()) {
+      await db.update(eventsTable).set({ status: 'rate_limited', statusDetail: err.message, matchedKeywordId: matched.id, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
+      throw err;
+    }
+    if (err instanceof MetaError && err.isTokenInvalid()) {
+      await db.update(eventsTable).set({ status: 'matched_failed', statusDetail: 'token invalid', matchedKeywordId: matched.id, forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
+      logger.error({ accountId: acc.id }, 'IG token invalid');
+      return;
+    }
+    const msg = 'Falha ao enviar a mensagem';
+    await db.update(eventsTable).set({ status: 'matched_failed', statusDetail: msg, matchedKeywordId: matched.id, forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
+    return;
+  }
+
+  await db.transaction(async tx => {
+    if (force) {
+      await tx.insert(dedupSends).values(dedupKey).onConflictDoUpdate({
+        target: [dedupSends.accountId, dedupSends.fromIgUserId, dedupSends.metaObjectId, dedupSends.keywordId],
+        set: { sentAt: new Date() }
+      });
+    } else {
+      await tx.insert(dedupSends).values(dedupKey);
+    }
+    await tx.update(kwTable).set({ timesSent: sql`${kwTable.timesSent} + 1`, lastSentAt: new Date() }).where(eq(kwTable.id, matched.id));
+    await tx.update(eventsTable).set({
+      status: 'matched_sent',
+      decisionReason: force ? 'forcado' : decisionReasonForSend,
+      matchedKeywordId: matched.id,
+      forceRequested: null,
+      dmSentAt: new Date(),
+      metaDmMessageId: dmRes.messageId,
+      processedAt: new Date()
+    }).where(eq(eventsTable.id, eventId));
+  });
+
+  const publicText = matched.replyText || setting?.defaultReplyText;
+  if (publicText && event.eventType === 'comment' && event.metaObjectId) {
+    try {
+      await postCommentOnMedia(event.metaObjectId, publicText, accessToken);
+      await db.update(eventsTable).set({ replySentAt: new Date() }).where(eq(eventsTable.id, eventId));
+    } catch (err) {
+      logger.warn({ err, eventId }, 'public reply failed (non-fatal)');
+    }
+  }
+}

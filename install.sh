@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+umask 077
+for tool in docker openssl curl; do
+  command -v "$tool" >/dev/null || { echo "Instale $tool e tente de novo."; exit 1; }
+done
+docker compose version >/dev/null
+docker info >/dev/null 2>&1 || { echo 'Inicie o Docker e confira o acesso.'; exit 1; }
+mode=${1:-demo}
+[[ "$mode" == demo || "$mode" == live ]] || { echo 'Uso: bash install.sh [demo|live]'; exit 1; }
+file=".env.$mode"
+unset COMPOSE_PROJECT_NAME COMPOSE_FILE MANOCHAT_MODE PORT NEXTAUTH_URL ADMIN_EMAIL ADMIN_PASSWORD
+unset IG_WEBHOOK_VERIFY_TOKEN DB_PASSWORD MASTER_KEY NEXTAUTH_SECRET META_APP_ID META_APP_SECRET
+unset IG_ACCESS_TOKEN MANOCHAT_API_TOKEN LLM_BASE_URL LLM_API_KEY LLM_MODEL
+read_private() {
+  local value
+  read -rsp "$1 " value
+  echo >&2
+  [[ -n "$value" && "$value" != *"'"* && "$value" != *'\'* ]] || { echo 'Valor vazio ou com aspas simples ou barra invertida.' >&2; return 1; }
+  printf -v "$2" '%s' "$value"
+}
+if [[ -L "$file" ]]; then echo "Use um arquivo local para a configuração."; exit 1; fi
+if [[ ! -e "$file" ]]; then
+  read -rp 'E-mail do administrador: ' email
+  [[ "$email" =~ ^[a-zA-Z0-9._+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$ ]] || { echo 'E-mail inválido.'; exit 1; }
+  read_private 'Crie uma senha (mínimo 14 caracteres, máximo 72 bytes):' password
+  read_private 'Repita a senha:' confirmation
+  chars=${#password}
+  bytes=$(printf '%s' "$password" | wc -c)
+  [[ "$password" == "$confirmation" && "$chars" -ge 14 && "$bytes" -le 72 ]] || { echo 'Confira a senha e sua confirmação.'; exit 1; }
+  url=http://localhost:3000
+  port=3000
+  verify=$(openssl rand -hex 32)
+  if [[ "$mode" == live ]]; then
+    read -rp 'Origem pública HTTPS do painel, sem barra final: ' url
+    [[ "$url" =~ ^https://[a-zA-Z0-9.-]+$ ]] || { echo 'Use uma origem HTTPS sem caminho.'; exit 1; }
+    port=3001
+    read -rp 'ID do aplicativo no painel da Meta: ' app
+    [[ "$app" =~ ^[0-9]+$ ]] || exit 1
+    read_private 'Segredo do app que assina os webhooks:' secret
+    read_private 'Token da conta do Instagram:' token
+    read_private 'Verificador do webhook que você guardou (mínimo 32 caracteres):' verify
+    [[ ${#verify} -ge 32 ]] || { echo 'Verificador curto.'; exit 1; }
+  fi
+  set -C
+  {
+    printf 'COMPOSE_PROJECT_NAME=manochat-%s\nMANOCHAT_MODE=%s\nPORT=%s\nNEXTAUTH_URL=%s\n' "$mode" "$mode" "$port" "$url"
+    printf "ADMIN_EMAIL='%s'\nADMIN_PASSWORD='%s'\nIG_WEBHOOK_VERIFY_TOKEN='%s'\n" "$email" "$password" "$verify"
+    printf 'DB_PASSWORD=%s\nMASTER_KEY=%s\nNEXTAUTH_SECRET=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" "$(openssl rand -hex 32)"
+    if [[ "$mode" == live ]]; then
+      printf "META_APP_ID=%s\nMETA_APP_SECRET='%s'\nIG_ACCESS_TOKEN='%s'\n" "$app" "$secret" "$token"
+    fi
+  } > "$file"
+  set +C
+fi
+chmod 600 "$file"
+grep -qx "MANOCHAT_MODE=$mode" "$file" && grep -qx "COMPOSE_PROJECT_NAME=manochat-$mode" "$file" || exit 1
+compose=(docker compose --env-file "$file" -p "manochat-$mode")
+"${compose[@]}" build setup
+"${compose[@]}" up --no-build -d
+port=$(sed -n 's/^PORT=//p' "$file")
+[[ "$port" =~ ^[0-9]+$ ]] || exit 1
+for ((i=0;i<60;i++)); do
+  if curl -fsS "http://127.0.0.1:$port/api/health" >/dev/null 2>&1; then
+    if grep -qE '^(ADMIN_PASSWORD|IG_ACCESS_TOKEN)=' "$file"; then
+      clean=$(mktemp "$file.XXXXXX")
+      grep -vE '^(ADMIN_PASSWORD|IG_ACCESS_TOKEN)=' "$file" > "$clean"
+      mv "$clean" "$file"
+      "${compose[@]}" rm -f setup >/dev/null
+    fi
+    echo "ManoChat iniciado em $(sed -n 's/^NEXTAUTH_URL=//p' "$file")"
+    exit 0
+  fi
+  sleep 2
+done
+echo 'Confira a seção de diagnóstico do manual de instalação.'
+exit 1

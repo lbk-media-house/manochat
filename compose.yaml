@@ -1,0 +1,82 @@
+x-app: &app
+  image: ${COMPOSE_PROJECT_NAME:-manochat}-app:local
+  init: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  restart: unless-stopped
+  logging:
+    options:
+      max-size: 5m
+      max-file: "3"
+
+x-env: &common
+  DATABASE_URL: postgres://manochat:${DB_PASSWORD:?Execute install.sh}@db:5432/manochat
+  MASTER_KEY: ${MASTER_KEY:?Execute install.sh}
+  MANOCHAT_MODE: ${MANOCHAT_MODE:?Selecione demo ou live}
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: manochat
+      POSTGRES_DB: manochat
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Execute install.sh}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "manochat", "-d", "manochat"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  setup:
+    <<: *app
+    build: .
+    restart: "no"
+    healthcheck:
+      disable: true
+    command: ["sh","-ec","node node_modules/tsx/dist/cli.mjs scripts/migrate.ts && node node_modules/tsx/dist/cli.mjs scripts/setup.ts"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *common
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      IG_WEBHOOK_VERIFY_TOKEN: ${IG_WEBHOOK_VERIFY_TOKEN:?Defina o verificador}
+      META_APP_ID: ${META_APP_ID:-}
+      IG_ACCESS_TOKEN: ${IG_ACCESS_TOKEN:-}
+
+  web:
+    <<: *app
+    build: .
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${PORT:-3000}:3000"
+    environment:
+      <<: *common
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?Configure a chave de sessão}
+      NEXTAUTH_URL: ${NEXTAUTH_URL:?Defina a URL pública}
+      META_APP_SECRET: ${META_APP_SECRET:-}
+      MANOCHAT_API_TOKEN: ${MANOCHAT_API_TOKEN:-}
+
+  worker:
+    <<: *app
+    build: .
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    command: ["node","node_modules/tsx/dist/cli.mjs","worker/index.ts"]
+    healthcheck:
+      disable: true
+    environment:
+      <<: *common
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+
+volumes:
+  db:

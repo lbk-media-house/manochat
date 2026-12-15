@@ -1,0 +1,142 @@
+'use client';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Textarea } from '@/components/ui/textarea';
+
+interface Props {
+  initial?: { id?: string; primaryTerm: string; variations: string[]; dmMessage: string; replyText: string | null; isActive: boolean; fuzzyEnabled: boolean; mediaId: string | null; mediaPermalink?: string | null };
+  onSubmit: (data: { primaryTerm: string; variations: string[]; dmMessage: string; replyText: string | null; isActive: boolean; fuzzyEnabled: boolean; mediaId: string | null }) => Promise<void>;
+  onResolveMedia: (url: string) => Promise<{ id: string; permalink: string; caption: string | null } | null>;
+}
+
+export function KeywordForm({ initial, onSubmit, onResolveMedia }: Props) {
+  const router = useRouter();
+  const [primary, setPrimary] = useState(initial?.primaryTerm ?? '');
+  const [variations, setVariations] = useState<string[]>(initial?.variations ?? []);
+  const [varInput, setVarInput] = useState('');
+  const [dm, setDm] = useState(initial?.dmMessage ?? '');
+  const [reply, setReply] = useState(initial?.replyText ?? '');
+  const [fuzzy, setFuzzy] = useState(initial?.fuzzyEnabled ?? true);
+  const [active, setActive] = useState(initial?.isActive ?? true);
+  const [saving, setSaving] = useState(false);
+  const [scope, setScope] = useState<'all' | 'post'>(initial?.mediaId ? 'post' : 'all');
+  const [mediaUrl, setMediaUrl] = useState(initial?.mediaPermalink ?? '');
+  const [media, setMedia] = useState<{ id: string; permalink: string; caption: string | null } | null>(
+    initial?.mediaId ? { id: initial.mediaId, permalink: initial.mediaPermalink ?? '', caption: null } : null
+  );
+  const [mediaError, setMediaError] = useState('');
+  const [resolving, setResolving] = useState(false);
+
+  function addVar() {
+    const v = varInput.trim();
+    if (v && !variations.includes(v)) setVariations([...variations, v]);
+    setVarInput('');
+  }
+
+  async function resolve() {
+    setResolving(true);
+    setMediaError('');
+    const found = await onResolveMedia(mediaUrl);
+    if (found) {
+      setMedia(found);
+    } else {
+      setMedia(null);
+      setMediaError('Não achei essa publicação. Confira o link, ou rode a sincronização se o post for recente.');
+    }
+    setResolving(false);
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (scope === 'post' && !media) {
+      setMediaError('Escolha a publicação antes de salvar.');
+      return;
+    }
+    setSaving(true);
+    await onSubmit({
+      primaryTerm: primary, variations, dmMessage: dm, replyText: reply || null,
+      isActive: active, fuzzyEnabled: fuzzy,
+      mediaId: scope === 'post' ? media!.id : null
+    });
+    router.push('/keywords');
+  }
+
+  return (
+    <Card className="max-w-2xl gap-0 p-6">
+      <form onSubmit={submit} className="space-y-5">
+        <div className="space-y-1.5">
+          <Label htmlFor="kw-primary">Palavra principal</Label>
+          <Input id="kw-primary" value={primary} onChange={e=>setPrimary(e.target.value)} required placeholder="preço" />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label id="kw-scope-label">Onde essa palavra vale</Label>
+          <RadioGroup aria-labelledby="kw-scope-label" className="flex flex-wrap gap-4" value={scope}
+            onValueChange={v=>setScope(v === 'post' ? 'post':'all')}>
+            <Label className="font-normal"><RadioGroupItem value="all" />Todos os posts</Label>
+            <Label className="font-normal"><RadioGroupItem value="post" />Uma publicação</Label>
+          </RadioGroup>
+        </div>
+
+        {scope === 'post' && (
+          <div className="space-y-1.5">
+            <Label htmlFor="kw-media">Link da publicação</Label>
+            <div className="flex gap-2">
+              <Input id="kw-media" value={mediaUrl} onChange={e=>{setMediaUrl(e.target.value); setMedia(null); setMediaError('');}} className="flex-1" placeholder="https://www.instagram.com/p/..." />
+              <Button type="button" variant="outline" onClick={resolve} disabled={resolving || !mediaUrl.trim()}>
+                {resolving ? 'Buscando...' : 'Conferir'}
+              </Button>
+            </div>
+            {media && (
+              <p className="text-sm text-muted-foreground">
+                Publicação encontrada:{' '}
+                <a href={media.permalink} target="_blank" rel="noreferrer" className="underline">{media.permalink}</a>
+                {media.caption ? ` - ${media.caption.slice(0, 60)}` : ''}
+              </p>
+            )}
+            {mediaError && <p className="text-sm text-destructive">{mediaError}</p>}
+          </div>
+        )}
+
+        <div className="space-y-1.5">
+          <Label htmlFor="kw-variation">Variações / sinônimos</Label>
+          <div className="flex gap-2">
+            <Input id="kw-variation" value={varInput} onChange={e=>setVarInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addVar();}}} className="flex-1" placeholder="valor, quanto custa, tabela..." />
+            <Button type="button" variant="outline" size="icon" onClick={addVar}>+</Button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {variations.map(v => (
+              <Badge key={v} variant="secondary" className="gap-1">
+                {v}
+                <button type="button" onClick={()=>setVariations(variations.filter(x=>x!==v))} className="text-muted-foreground hover:text-destructive">×</button>
+              </Badge>
+            ))}
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="kw-dm">Mensagem DM</Label>
+          <Textarea id="kw-dm" value={dm} onChange={e=>setDm(e.target.value)} required rows={3} placeholder="Aqui está: https://..." />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="kw-reply">Reply público (opcional)</Label>
+          <Textarea id="kw-reply" value={reply} onChange={e=>setReply(e.target.value)} rows={2} placeholder="Mandei no seu direct! ✨" />
+        </div>
+        <div className="flex gap-6">
+          <Label className="font-normal"><Checkbox checked={fuzzy} onCheckedChange={v=>setFuzzy(v === true)} /> Tolerar erros de digitação</Label>
+          <Label className="font-normal"><Checkbox checked={active} onCheckedChange={v=>setActive(v === true)} /> Ativo</Label>
+        </div>
+        <div className="flex gap-3 pt-2">
+          <Button type="submit" disabled={saving || resolving}>{saving ? 'Salvando...' : 'Salvar'}</Button>
+          <Button type="button" variant="ghost" className="text-muted-foreground" onClick={()=>router.push('/keywords')}>Cancelar</Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
