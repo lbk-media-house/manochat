@@ -8,6 +8,7 @@ Use Node.js 24, npm, Docker e Bash. Na raiz do projeto, execute os comandos abai
 
 ```bash
 npm ci --ignore-scripts
+npm audit --audit-level=high
 npm run lint
 npm run typecheck
 npm test

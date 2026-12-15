@@ -44,6 +44,12 @@ describe('POST /api/keywords', () => {
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe('invalid_body');
   });
+  it('recusa uma lista com mais de 50 variações sem criar uma regra', async () => {
+    const response = await post({ primaryTerm: 'modelo', dmMessage: 'Amostra', variations: Array(51).fill('texto') });
+    expect(response.status).toBe(400);
+    expect(await db.select().from(keywords).where(eq(keywords.primaryTerm, 'modelo'))).toHaveLength(0);
+  });
+
   it('413 com payload acima de 8 KB', async () => {
     const res = await post({ primaryTerm: 'x', dmMessage: 'y'.repeat(9000) });
     expect(res.status).toBe(413);
