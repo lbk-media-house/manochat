@@ -78,6 +78,13 @@
       "when": 1797427491440,
       "tag": "0010_test_since",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797430625574,
+      "tag": "0011_instagram_login",
+      "breakpoints": true
     }
   ]
 }

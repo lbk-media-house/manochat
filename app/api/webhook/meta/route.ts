@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   }
 
   const acc = await db.select().from(accounts).where(eq(accounts.webhookVerifyToken, token)).limit(1);
-  if (!acc.length) {
+  if (!acc.length || !matchingInstallation(acc[0])) {
     logger.warn('webhook verify failed');
     return new NextResponse('Forbidden', { status: 403 });
   }

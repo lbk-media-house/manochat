@@ -116,8 +116,8 @@ it('permite apenas DMs privadas para visitantes habilitados, sem moderação, IA
   await post([message('1'), message('2', '90')], [comment('3', '99'), comment('4', '90')]);
   for (const row of await read()) await processEvent(row.id);
   expect(queue).toHaveBeenCalledTimes(2);
-  expect(sendDmToUser).toHaveBeenCalledWith(visitor, 'Resposta', expect.any(String));
-  expect(sendDmToCommenter).toHaveBeenCalledWith('3', 'Resposta', expect.any(String));
+  expect(sendDmToUser).toHaveBeenCalledWith(visitor, 'Resposta', expect.any(String), owner);
+  expect(sendDmToCommenter).toHaveBeenCalledWith('3', 'Resposta', expect.any(String), owner);
   expect(postCommentOnMedia).not.toHaveBeenCalled();
   expect(moderateComment).not.toHaveBeenCalled();
   expect(setCommentHidden).not.toHaveBeenCalled();

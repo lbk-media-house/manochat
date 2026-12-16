@@ -208,8 +208,8 @@ export async function processEvent(eventId: string): Promise<void> {
 
   const accessToken = decrypt(acc.igAccessToken);
   const deliver = () => event.eventType === 'comment' && event.metaEventId
-    ? sendDmToCommenter(event.metaEventId, matched.dmMessage, accessToken)
-    : sendDmToUser(event.fromIgUserId, matched.dmMessage, accessToken);
+    ? sendDmToCommenter(event.metaEventId, matched.dmMessage, accessToken, acc.igUserId)
+    : sendDmToUser(event.fromIgUserId, matched.dmMessage, accessToken, acc.igUserId);
 
   async function recordSend(tx: Transaction, messageId: string) {
     if (force) {

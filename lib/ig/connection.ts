@@ -1,12 +1,17 @@
 import { connectedMode } from '@/lib/test-visitors';
+import { graphBase, instagramLogin, LoginConfigError } from './login';
 import { z } from 'zod';
 
 const owner = z.object({user_id: z.string().regex(/^\d+$/), username: z.string().min(1).max(64)});
-export const GRAPH_BASE = 'https://graph.instagram.com/v27.0';
-const base = GRAPH_BASE + '/';
+const assigned = z.object({
+  data: z.tuple([z.object({ id: z.string().regex(/^[1-9][0-9]{0,31}$/), username: owner.shape.username })]),
+  paging: z.object({ next: z.never().optional(), previous: z.never().optional() }).optional(),
+  error: z.never().optional()
+});
 
 export async function graphRequest(path: string, token: string, method: 'GET' | 'POST' = 'GET') {
   if (!connectedMode()) throw new Error('Conexão desativada');
+  const base = graphBase() + '/';
   const url = new URL(path, base);
   if (url.origin !== new URL(base).origin || url.username || url.password) throw new Error('Origem de mídia inválida');
   url.searchParams.delete('access_token');
@@ -20,7 +25,17 @@ export async function graphRequest(path: string, token: string, method: 'GET' | 
 
 export async function identify(token: string, expected?: string) {
   if (!token.trim() || token.length > 4096) throw new Error('Token inválido');
-  const account = z.union([owner, z.object({data: z.tuple([owner])}).transform(r => r.data[0])]).parse(await graphRequest('me?fields=user_id,username', token.trim()));
+  let account: z.infer<typeof owner>;
+  if (instagramLogin() === 'unified') {
+    // /me é o usuário do sistema. Nunca escolha a primeira de várias contas.
+    const result = assigned.safeParse(await graphRequest('me/assigned_instagram_accounts?fields=id,username', token.trim()));
+    if (!result.success) throw new LoginConfigError('Autorize uma única conta profissional no login unificado.');
+    const [{ id, username }] = result.data.data;
+    account = { user_id: id, username };
+  } else {
+    account = z.union([owner, z.object({data: z.tuple([owner])}).transform(r => r.data[0])])
+      .parse(await graphRequest('me?fields=user_id,username', token.trim()));
+  }
   if (expected && account.user_id !== expected) throw new Error('O token pertence a outra conta.');
   return account;
 }
@@ -35,7 +50,7 @@ export async function subscribeAccount(id: string, token: string, comments = pro
 export class RefreshConfigError extends Error {}
 
 export function tokenRefreshEnabled() {
-  if (process.env.MANOCHAT_MODE !== 'live') return false;
+  if (instagramLogin() === 'unified' || process.env.MANOCHAT_MODE !== 'live') return false;
   const mode = process.env.MANOCHAT_TOKEN_REFRESH || 'manual';
   if (mode !== 'manual' && mode !== 'auto') {
     throw new RefreshConfigError('MANOCHAT_TOKEN_REFRESH deve ser auto ou manual.');

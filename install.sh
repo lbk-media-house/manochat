@@ -12,7 +12,7 @@ mode=${1:-demo}
 file=".env.$mode"
 unset COMPOSE_PROJECT_NAME COMPOSE_FILE MANOCHAT_MODE PORT NEXTAUTH_URL ADMIN_EMAIL ADMIN_PASSWORD
 unset IG_WEBHOOK_VERIFY_TOKEN DB_PASSWORD MASTER_KEY NEXTAUTH_SECRET META_APP_ID META_APP_SECRET
-unset IG_ACCESS_TOKEN MANOCHAT_TOKEN_REFRESH MANOCHAT_API_TOKEN LLM_BASE_URL LLM_API_KEY LLM_MODEL
+unset IG_ACCESS_TOKEN MANOCHAT_IG_LOGIN MANOCHAT_TOKEN_REFRESH MANOCHAT_API_TOKEN LLM_BASE_URL LLM_API_KEY LLM_MODEL
 unset MANOCHAT_RETENTION_EVENTS_DAYS MANOCHAT_RETENTION_MODERATION_DAYS MANOCHAT_RETENTION_DEDUP_DAYS MANOCHAT_RETENTION_AUTH_DAYS
 read_private() {
   local value
@@ -39,11 +39,18 @@ if [[ ! -e "$file" ]]; then
     [[ "$url" =~ ^https://[a-zA-Z0-9.-]+$ ]] || { echo 'Use uma origem HTTPS sem caminho.'; exit 1; }
     port=3001
     if [[ "$mode" == test ]]; then port=3002; fi
+    read -rp 'Login da API (unified para login unificado ou instagram para login direto): ' login
+    [[ "$login" == unified || "$login" == instagram ]] || { echo 'Escolha unified ou instagram.'; exit 1; }
     read -rp 'ID do aplicativo no painel da Meta: ' app
     [[ "$app" =~ ^[0-9]+$ ]] || exit 1
     secret='' token=''
-    read_private 'Segredo do app que assina os webhooks:' secret
-    read_private 'Token da conta do Instagram:' token
+    if [[ "$login" == unified ]]; then
+      read_private 'Segredo do app da Meta que assina os webhooks:' secret
+      read_private 'Token de usuário do sistema para uma única conta do Instagram:' token
+    else
+      read_private 'Instagram App Secret que assina os webhooks:' secret
+      read_private 'Token da conta do Instagram:' token
+    fi
     read_private 'Verificador do webhook que você guardou (mínimo 32 caracteres):' verify
     [[ ${#verify} -ge 32 ]] || { echo 'Verificador curto.'; exit 1; }
   fi
@@ -54,7 +61,8 @@ if [[ ! -e "$file" ]]; then
     printf 'DB_PASSWORD=%s\nMASTER_KEY=%s\nNEXTAUTH_SECRET=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" "$(openssl rand -hex 32)"
     printf 'MANOCHAT_RETENTION_EVENTS_DAYS=\nMANOCHAT_RETENTION_MODERATION_DAYS=\nMANOCHAT_RETENTION_DEDUP_DAYS=\nMANOCHAT_RETENTION_AUTH_DAYS=\n'
     if [[ "$mode" != demo ]]; then
-      if [[ "$mode" == test ]]; then
+      printf 'MANOCHAT_IG_LOGIN=%s\n' "$login"
+      if [[ "$mode" == test || "$login" == unified ]]; then
         printf 'MANOCHAT_TOKEN_REFRESH=manual\n'
       else
         printf 'MANOCHAT_TOKEN_REFRESH=auto\n'

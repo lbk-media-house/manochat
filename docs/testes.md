@@ -6,7 +6,9 @@ Para conhecer o painel sem enviar mensagens, use a [demonstração](instalacao.m
 
 Reserve um app da Meta, um domínio HTTPS e credenciais próprios. Prefira uma conta profissional de teste. Se a conta profissional já atende pessoas, confira primeiro as permissões, o [roteamento das conversas](https://developers.facebook.com/documentation/business-messaging/instagram-messaging/features/conversation-routing) e o comportamento das outras integrações. A lista do ManoChat controla somente esta instalação. Outra integração pode receber a mesma mensagem, inclusive o código de identificação. Se houver dúvida sobre o impacto, mantenha a conta fora deste teste.
 
-Siga as três primeiras etapas do [guia da Meta](meta.md). Habilite apenas os acessos de que precisa. Use um banco novo e conserve os arquivos e as chaves de cada ambiente separadamente.
+Siga as três primeiras etapas do [guia da Meta](meta.md). Para testar DMs com login unificado, escolha `unified` no instalador e conceda apenas `instagram_basic` e `instagram_manage_messages` para uma conta. No login direto, escolha `instagram` e use as permissões equivalentes. Use um banco novo e conserve os arquivos e as chaves de cada ambiente separadamente.
+
+O convite de testador da Meta e a lista de visitantes do ManoChat têm funções diferentes. A conta profissional aceita o convite para obter a credencial. A lista local determina quem pode participar da conversa. Em desenvolvimento, verifique as funções permitidas pela Meta. A emissão do token não comprova a entrega de eventos de usuários reais. Confira os [requisitos de publicação dos webhooks](https://developers.facebook.com/documentation/instagram-platform/webhooks/setup) antes de testar com público externo.
 
 **Antes de inscrever a conta, confira o app que emitiu o token.** O ManoChat confirma a identidade da conta, mas não consegue distinguir dois tokens da mesma conta emitidos por apps diferentes. A inscrição usa o app associado ao token. Informar o ID do app de teste não impede uma alteração no app de produção se você usar a credencial errada.
 

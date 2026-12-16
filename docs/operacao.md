@@ -12,10 +12,11 @@ Proteja os arquivos `.env.demo`, `.env.test`, `.env.live` e, se existir, `.env.l
 | `MASTER_KEY` | Chave de 32 bytes em hexadecimal para AES-256-GCM. Preserve a original junto do plano de recuperação. |
 | `NEXTAUTH_SECRET` | Protege as sessões. A troca invalida as sessões existentes. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Cadastro do primeiro administrador. Alterar esses campos não redefine um usuário existente. |
+| `MANOCHAT_IG_LOGIN` | `unified` para login unificado ou `instagram` para login direto. A ausência da variável preserva o login direto. Valor vazio ou diferente do cadastro impede a conexão. |
 | `META_APP_ID`, `META_APP_SECRET` | Identificam o app e validam a assinatura do webhook |
 | `IG_WEBHOOK_VERIFY_TOKEN` | Verificador escolhido pelo operador. Se mudar, repita a validação no painel da Meta. |
 | `IG_ACCESS_TOKEN` | Autorização inicial. Depois do cadastro, use **Configurações** para substituir o token. |
-| `MANOCHAT_TOKEN_REFRESH` | Use `auto` para renovação pelo worker ou `manual` se outro serviço administra o token. Sem valor, a renovação é manual. Veja o [guia do Instagram](meta.md#7-mantenha-o-acesso). |
+| `MANOCHAT_TOKEN_REFRESH` | Em `live` com login direto, use `auto` para renovação pelo worker ou `manual` para troca manual. Login unificado e homologação usam troca manual. Sem valor, a renovação é manual. Veja o [guia do Instagram](meta.md#7-mantenha-o-acesso). |
 | `MANOCHAT_API_TOKEN`, `LLM_*` | [Integrações opcionais](integracoes.md) |
 
 ## Dados e retenção

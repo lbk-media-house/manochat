@@ -9,6 +9,7 @@ if (!['postgres:', 'postgresql:'].includes(url.protocol) ||
 }
 process.env.DATABASE_URL = url.href;
 delete process.env.MANOCHAT_MODE;
+delete process.env.MANOCHAT_IG_LOGIN;
 export default defineConfig({
   resolve: { alias: { '@': path.resolve(__dirname, './') } },
   test: {

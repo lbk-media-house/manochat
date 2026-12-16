@@ -13,6 +13,7 @@ x-env: &common
   DATABASE_URL: postgres://manochat:${DB_PASSWORD:?Execute install.sh}@db:5432/manochat
   MASTER_KEY: ${MASTER_KEY:?Execute install.sh}
   MANOCHAT_MODE: ${MANOCHAT_MODE:?Selecione demo ou live}
+  MANOCHAT_IG_LOGIN: ${MANOCHAT_IG_LOGIN-instagram}
   MANOCHAT_TOKEN_REFRESH: ${MANOCHAT_TOKEN_REFRESH:-manual}
 
 x-retention: &retention

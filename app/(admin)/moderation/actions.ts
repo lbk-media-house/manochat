@@ -6,6 +6,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { findMediaByUrl } from '@/lib/ig/find-media';
 import { setCommentHidden } from '@/lib/meta/client';
+import { matchingInstallation } from '@/lib/test-visitors';
 import { decrypt } from '@/lib/crypto';
 
 async function requireAuth() {
@@ -48,7 +49,7 @@ export async function hideNow(actionId: string) {
   if (action.hiddenAt && !action.undoneAt) throw new Error('comentário já está oculto');
 
   const [acc] = await db.select().from(accounts).where(eq(accounts.id, action.accountId)).limit(1);
-  if (!acc) throw new Error('conta não encontrada');
+  if (!acc || !matchingInstallation(acc)) throw new Error('conta não encontrada');
   if (acc.testVisitorIds !== null || process.env.MANOCHAT_MODE === 'test') throw new Error('Moderação desativada em teste');
 
   await setCommentHidden(action.commentId, true, decrypt(acc.igAccessToken));
@@ -73,7 +74,7 @@ export async function undoHide(actionId: string) {
   }
 
   const [acc] = await db.select().from(accounts).where(eq(accounts.id, action.accountId)).limit(1);
-  if (!acc) throw new Error('conta não encontrada');
+  if (!acc || !matchingInstallation(acc)) throw new Error('conta não encontrada');
   if (acc.testVisitorIds !== null || process.env.MANOCHAT_MODE === 'test') throw new Error('Moderação desativada em teste');
 
   await setCommentHidden(action.commentId, false, decrypt(acc.igAccessToken));

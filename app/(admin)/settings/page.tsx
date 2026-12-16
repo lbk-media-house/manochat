@@ -22,7 +22,7 @@ export const dynamic = 'force-dynamic';
 export default async function SettingsPage({searchParams}: {searchParams:Promise<{connection?:string; saved?:string}>}) {
   const { connection, saved } = await searchParams;
   const [acc] = await db.select({
-    id: accounts.id, igUsername: accounts.igUsername, isActive: accounts.isActive,
+    id: accounts.id, igLogin: accounts.igLogin, igUsername: accounts.igUsername, isActive: accounts.isActive,
     tokenExpiresAt: accounts.tokenExpiresAt,
     visitors: accounts.testVisitorIds, replies: accounts.testReplies, revision: accounts.testRevision,
     expired: sql<boolean>`coalesce(${accounts.tokenExpiresAt} <= now(), false)`,
@@ -88,7 +88,8 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
         {process.env.MANOCHAT_MODE === 'demo' ? <p>Você está em uma demonstração local. Nenhuma mensagem sai desta instalação.</p> : <>
           {acc.isActive && !expired && (
             <p className="text-sm text-pretty">
-              {automatic ? 'Renovação automática ativada.' : 'Renovação manual. Troque o token antes do vencimento.'}{' '}
+              {acc.igLogin === 'unified' ? 'Login unificado. Token de usuário do sistema com troca manual.'
+                : automatic ? 'Renovação automática ativada.' : 'Renovação manual. Troque o token antes do vencimento.'}{' '}
               {acc.tokenExpiresAt ? `Validade confirmada até ${formatDateTime(acc.tokenExpiresAt)} (São Paulo).`
                 : automatic ? 'A primeira renovação confirma a validade do token.' : 'Confira a validade no painel da Meta.'}
             </p>
