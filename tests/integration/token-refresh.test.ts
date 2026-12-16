@@ -130,6 +130,17 @@ describe('Renovação da autorização do Instagram', () => {
     expect(request).toHaveBeenCalledTimes(index + 1);
   });
 
+  it.each([true, false])('cancela antes de renovar se a conta mudou durante a identificação, ativa %s', async isActive => {
+    const replacement = encrypt(isActive ? 'troca-manual' : 'REVOKED');
+    request.mockImplementationOnce(async () => {
+      await db.update(accounts).set({ isActive, igAccessToken: replacement });
+      return Response.json(owner);
+    });
+    expect(await renewTokenIfDue()).toBe(false);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(await account()).toMatchObject({ isActive, igAccessToken: replacement, tokenExpiresAt: null });
+  });
+
   it.each([true, false])('respeita uma troca ou revogação concorrente, conta ativa %s', async isActive => {
     const replacement = encrypt(isActive ? 'troca-manual' : 'REVOKED');
     request.mockResolvedValueOnce(Response.json(owner)).mockResolvedValueOnce(Response.json(renewed))

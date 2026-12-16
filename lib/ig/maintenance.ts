@@ -22,8 +22,14 @@ export async function renewTokenIfDue() {
     if (remaining <= 0 || remaining > 10 * DAY_MS) return false;
   }
 
+  const unchanged = and(
+    eq(accounts.id, account.id), eq(accounts.isActive, true),
+    eq(accounts.igUserId, account.igUserId), eq(accounts.igAccessToken, account.igAccessToken)
+  );
   const previous = decrypt(account.igAccessToken);
   await identify(previous, account.igUserId);
+  // O operador pode ter desconectado a conta enquanto a Meta verificava a identidade.
+  if (!await db.$count(accounts, unchanged)) return false;
   const next = await refreshAccessToken(previous);
   const expires = new Date(Date.now() + next.expires_in * 1000);
   const owner = await identify(next.access_token, account.igUserId);
@@ -32,10 +38,7 @@ export async function renewTokenIfDue() {
   const saved = await db.update(accounts).set({
     igAccessToken: encrypt(next.access_token), igUsername: owner.username,
     tokenExpiresAt: expires, updatedAt: new Date()
-  }).where(and(
-    eq(accounts.id, account.id), eq(accounts.isActive, true),
-    eq(accounts.igUserId, account.igUserId), eq(accounts.igAccessToken, account.igAccessToken)
-  )).returning({ id: accounts.id });
+  }).where(unchanged).returning({ id: accounts.id });
   return saved.length === 1;
 }
 

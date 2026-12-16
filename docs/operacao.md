@@ -74,11 +74,11 @@ docker compose --env-file .env.live exec -T db pg_restore --list < "$backup" >/d
 
 Verifique se todos os comandos passaram. Para atualizar, leia as mudanças, selecione uma versão revisada e execute `bash install.sh live`. Repita as verificações de saúde. Para demo, troque o arquivo por `.env.demo` e use `bash install.sh`.
 
-Para recuperar, use um servidor isolado com saída de rede bloqueada para a Meta e para o provedor de IA. Defina `MANOCHAT_TOKEN_REFRESH=manual` na cópia da configuração até encerrar o ensaio. Baixe o mesmo commit e as imagens antes do isolamento. Restaure o arquivo de configuração original com permissão 600. Confirme que o volume de destino está vazio e que a variável `backup` aponta para a cópia correta. Suba apenas o banco e espere que esteja saudável.
+Para recuperar, use um servidor isolado com saída de rede bloqueada para a Meta e para o provedor de IA. Baixe o mesmo commit e as imagens antes do isolamento. Restaure o arquivo de configuração original com permissão 600. Confirme que o volume de destino está vazio e que a variável `backup` aponta para a cópia correta. Suba apenas o banco e espere que esteja saudável.
 
 ```bash
 docker compose --env-file .env.live up -d --wait db
 docker compose --env-file .env.live exec -T db pg_restore -U manochat --exit-on-error --single-transaction --no-owner -d manochat < "$backup"
 ```
 
-**Antes de iniciar o worker restaurado**, deixe os quatro prazos vazios na cópia da configuração para preservar o histórico durante a conferência. Versões antigas com limpeza fixa ignoram esses campos. Verifique as tabelas, as regras, a fila e os eventos pendentes antes de reativar a saída. Uma cópia antiga pode conter envios ainda pendentes. Pare a instalação anterior antes de reativar a substituta. Ao retomar o serviço, execute `bash install.sh live`, confira o acesso e faça um teste controlado. Para reverter uma atualização incompatível, recupere juntos o commit e o banco anteriores.
+**Antes de iniciar o worker restaurado**, defina `MANOCHAT_TOKEN_REFRESH=manual` no arquivo restaurado até encerrar o ensaio. Deixe os quatro prazos vazios na cópia da configuração para preservar o histórico durante a conferência. Versões antigas com limpeza fixa ignoram esses campos. Verifique as tabelas, as regras, a fila e os eventos pendentes antes de reativar a saída. Uma cópia antiga pode conter envios ainda pendentes. Pare a instalação anterior antes de reativar a substituta. Ao retomar o serviço, execute `bash install.sh live`, confira o acesso e faça um teste controlado. Para reverter uma atualização incompatível, recupere juntos o commit e o banco anteriores.
