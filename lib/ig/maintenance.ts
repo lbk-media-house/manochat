@@ -1,4 +1,5 @@
 import { accounts, db, igMedia } from '@/lib/db';
+import { connectedMode, matchingInstallation } from '@/lib/test-visitors';
 import { decrypt, encrypt } from '@/lib/crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { graphRequest, identify, refreshAccessToken, tokenRefreshEnabled } from './connection';
@@ -7,7 +8,7 @@ import { parseMediaPage } from './media-sync';
 async function activeAccount() {
   const rows = await db.select().from(accounts).limit(2);
   const account = rows[0];
-  return rows.length === 1 && account.isActive && /^\d+$/.test(account.igUserId) ? account : null;
+  return rows.length === 1 && matchingInstallation(account) && account.isActive && /^\d+$/.test(account.igUserId) ? account : null;
 }
 
 const DAY_MS = 86400000;
@@ -53,7 +54,7 @@ export async function validateAccount() {
 }
 
 export async function syncMedia() {
-  if (process.env.MANOCHAT_MODE !== 'live') throw new Error('Sincronização exige modo conectado.');
+  if (!connectedMode()) throw new Error('Sincronização exige modo conectado.');
   const {account, token} = await validateAccount();
   let url: string | null = 'me/media?limit=50&fields=id,permalink,media_type,caption,timestamp';
   for (let page = 0; url && page < 60; page++) {

@@ -87,3 +87,12 @@ describe('Retenção após instalar ou restaurar', () => {
     expect(await counts()).toEqual([6, 2, 2, 2, 2]);
   });
 });
+
+it('inclui identificações e recebimentos de teste encerrados no prazo de eventos', async () => {
+  const statuses = ['test_received', 'test_identified', 'test_blocked'];
+  await db.insert(events).values(statuses.map(status => ({
+    accountId, fromIgUserId: '100', eventType: 'dm', rawPayload: {}, status, receivedAt: old, processedAt: old
+  })));
+  await prune(readRetention({ MANOCHAT_RETENTION_EVENTS_DAYS: '30' }));
+  expect((await db.select().from(events)).filter(e => statuses.includes(e.status))).toHaveLength(0);
+});

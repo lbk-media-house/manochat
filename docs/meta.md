@@ -2,6 +2,8 @@
 
 O ManoChat usa **Instagram API with Instagram Login**. Este guia atende quem administra uma conta profissional própria e quer hospedar a aplicação. O acesso à conta é manual. Não há cadastro público de clientes nem fluxo OAuth para terceiros.
 
+Para testar só com visitantes autorizados, siga o [guia de homologação](testes.md). Os comandos de instalação e inscrição abaixo são para o ambiente normal.
+
 ## 1. Prepare a conta e o domínio
 
 * Use uma conta profissional pública do Instagram, de criador de conteúdo ou empresa, que você administra. Comece com uma conta de teste.

@@ -10,6 +10,8 @@ export interface ParsedEvent {
   fromUsername: string | null;
   rawText: string | null;
   rawPayload: unknown;
+  isEcho?: boolean;
+  notificationTime?: number;
 }
 
 const fromSchema = z.object({
@@ -111,6 +113,7 @@ export function parseEvents(payload: unknown): ParsedEvent[] {
           out.push({
             accountIgUserId,
             eventType: 'comment',
+            notificationTime: entry.time,
             metaEventId: v.id ?? null,
             metaObjectId: v.media?.id ?? null,
             fromIgUserId: v.from?.id ?? '',
@@ -130,6 +133,8 @@ export function parseEvents(payload: unknown): ParsedEvent[] {
         out.push({
           accountIgUserId,
           eventType,
+          notificationTime: m.timestamp,
+          isEcho: m.message?.is_echo === true,
           metaEventId: m.message?.mid ?? null,
           metaObjectId: m.recipient?.id ?? null,
           fromIgUserId: m.sender.id,

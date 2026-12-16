@@ -33,8 +33,9 @@ O instalador cria o arquivo de configuração com acesso restrito, gera chaves a
 | --- | --- | --- | --- |
 | Demonstração | `bash install.sh` | `.env.demo` | `127.0.0.1:3000` |
 | Conta real | `bash install.sh live` | `.env.live` | `127.0.0.1:3001` |
+| Teste conectado | `bash install.sh test` | `.env.test` | `127.0.0.1:3002` |
 
-Cada ambiente tem seu próprio volume. Use um de cada por máquina com a configuração padrão. Mantenha os arquivos de configuração junto da respectiva instalação. A troca de modo por edição de arquivo pode impedir a inicialização.
+Cada ambiente tem seu próprio volume. A [homologação com visitantes](testes.md) exige credenciais próprias e começa com envios desativados. Use um de cada por máquina com a configuração padrão. Mantenha os arquivos de configuração junto da respectiva instalação. A troca de modo por edição de arquivo pode impedir a inicialização.
 
 O histórico fica guardado por padrão. Antes de usar uma conta real, escolha [quais registros expiram e quando](operacao.md#escolha-o-que-expira).
 

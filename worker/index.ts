@@ -40,7 +40,7 @@ async function reconcilePending() {
 }
 
 async function main() {
-  if (!['live','demo'].includes(process.env.MANOCHAT_MODE ?? '')) throw new Error('Modo inválido');
+  if (!['live','demo','test'].includes(process.env.MANOCHAT_MODE ?? '')) throw new Error('Modo inválido');
   const policy = readRetention(process.env);
   tokenRefreshEnabled();
   logger.info({ retention: policy }, 'Prazos de retenção em dias, null indica limpeza desativada');
@@ -65,7 +65,7 @@ async function main() {
   const clean = () => prune(policy).catch(() => logger.warn('Falha ao aplicar retenção'));
   void clean();
   setInterval(clean, 86400000);
-  if (process.env.MANOCHAT_MODE === 'live') {
+  if (process.env.MANOCHAT_MODE !== 'demo') {
     const refresh = async () => {
       try {
         if (await renewTokenIfDue()) logger.info('Acesso ao Instagram renovado');
@@ -75,8 +75,12 @@ async function main() {
       await syncMedia().catch(() => logger.warn('Confira as permissões de mídia e o token no Instagram'));
     };
     const validate = () => validateAccount().catch(() => logger.warn('Confira a conexão com o Instagram'));
-    void refresh();
-    setInterval(refresh, 6 * 3600000);
+    if (process.env.MANOCHAT_MODE === 'test') {
+      void validate();
+    } else {
+      void refresh();
+      setInterval(refresh, 6 * 3600000);
+    }
     setInterval(validate, 3600000);
   }
   setInterval(heartbeat, HEARTBEAT_INTERVAL_MS);

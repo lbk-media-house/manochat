@@ -2,6 +2,7 @@
 
 Comece pela [instalação local](instalacao.md) e [experimente o painel](uso.md). Para operar com uma conta profissional, siga o [guia da Meta](meta.md).
 
+* [Teste com visitantes autorizados](testes.md) e [decisão de isolamento](adr/0003-visitantes-de-teste.md)
 * [Operação, privacidade e cópias de segurança](operacao.md)
 * [API de palavras e provedor de IA](integracoes.md)
 * [Decisões de arquitetura](adr/0001-instalacao-independente.md)

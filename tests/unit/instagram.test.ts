@@ -53,3 +53,27 @@ it('recusa inscrição e leitura em demonstração',async()=>{
   await expect(subscribeAccount('100','synthetic')).rejects.toThrow();
   expect(request).not.toHaveBeenCalled();
 });
+
+it('assina só mensagens em teste por padrão e exige escolha explícita para comentários', async () => {
+  vi.stubEnv('MANOCHAT_MODE', 'test');
+  const request = vi.fn(async () => Response.json({ success: true }));
+  vi.stubGlobal('fetch', request);
+  await subscribeAccount('101', 'synthetic');
+  await subscribeAccount('101', 'synthetic', true);
+  expect(vi.mocked(fetch).mock.calls.map(([url]) => new URL(url.toString()).searchParams.get('subscribed_fields')))
+    .toEqual(['messages', 'comments,messages']);
+});
+
+it('bloqueia ações públicas e renovação na homologação, mesmo com renovação automática configurada', async () => {
+  vi.stubEnv('MANOCHAT_MODE', 'test');
+  vi.stubEnv('MANOCHAT_TOKEN_REFRESH', 'auto');
+  const request = vi.fn();
+  vi.stubGlobal('fetch', request);
+  const { setCommentHidden, postCommentOnMedia } = await import('@/lib/meta/client');
+  const { refreshAccessToken } = await import('@/lib/ig/connection');
+  await expect(setCommentHidden('101', true, 'synthetic')).rejects.toThrow();
+  await expect(setCommentHidden('101', false, 'synthetic')).rejects.toThrow();
+  await expect(postCommentOnMedia('101', 'guia', 'synthetic')).rejects.toThrow();
+  await expect(refreshAccessToken('synthetic')).rejects.toThrow();
+  expect(request).not.toHaveBeenCalled();
+});

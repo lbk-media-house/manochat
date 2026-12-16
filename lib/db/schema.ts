@@ -10,6 +10,13 @@ export const accounts = pgTable('accounts', {
   tokenExpiresAt: timestamp('token_expires_at', { withTimezone: true }),
   metaAppId: text('meta_app_id').notNull(),
   webhookVerifyToken: text('webhook_verify_token').notNull(),
+  // null identifica instalações comuns. Uma lista vazia bloqueia todos os visitantes.
+  testVisitorIds: text('test_visitor_ids').array(),
+  testReplies: boolean('test_replies').notNull().default(false),
+  testSince: timestamp('test_since', { withTimezone: true }),
+  testRevision: integer('test_revision').notNull().default(0),
+  testInviteHash: text('test_invite_hash'),
+  testInviteExpires: timestamp('test_invite_expires', { withTimezone: true }),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
@@ -75,6 +82,7 @@ export const events = pgTable('events', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
   accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
   eventType: text('event_type').notNull(),
+  testRevision: integer('test_revision'),
   metaEventId: text('meta_event_id'),
   metaObjectId: text('meta_object_id'),
   fromIgUserId: text('from_ig_user_id').notNull(),

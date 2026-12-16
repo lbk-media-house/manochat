@@ -6,6 +6,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { Settings as SettingsIcon, AtSign, Sliders, ShieldOff } from 'lucide-react';
 import { updateSettings, rotateToken, revokeToken } from './actions';
+import { TestVisitors } from '@/components/test-visitors';
 import { SecuritySection } from '@/components/security-section';
 import { Textarea } from '@/components/ui/textarea';
 import { Card } from '@/components/ui/card';
@@ -23,6 +24,7 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
   const [acc] = await db.select({
     id: accounts.id, igUsername: accounts.igUsername, isActive: accounts.isActive,
     tokenExpiresAt: accounts.tokenExpiresAt,
+    visitors: accounts.testVisitorIds, replies: accounts.testReplies, revision: accounts.testRevision,
     expired: sql<boolean>`coalesce(${accounts.tokenExpiresAt} <= now(), false)`,
     overdue: sql<boolean>`coalesce(${accounts.tokenExpiresAt} <= now() + interval '3 days',
       ${accounts.updatedAt} < now() - interval '30 hours')`
@@ -75,6 +77,10 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
   return (
     <div className="space-y-6 max-w-2xl">
       <h1 className="text-xl font-semibold flex items-center gap-2"><SettingsIcon className="w-5 h-5 text-muted-foreground" /> Configurações</h1>
+
+      {process.env.MANOCHAT_MODE === 'test' && acc.visitors !== null && (
+        <TestVisitors key={acc.revision} accountId={acc.id} active={acc.isActive} visitors={acc.visitors} replies={acc.replies} revision={acc.revision} />
+      )}
 
       <Card className="gap-4 p-6">
         <h2 className="font-semibold flex items-center gap-2"><AtSign className="w-4 h-4 text-muted-foreground" /> Conta Instagram</h2>

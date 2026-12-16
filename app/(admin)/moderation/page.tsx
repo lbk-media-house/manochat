@@ -13,6 +13,9 @@ import { enableModeration, setModerationEnabled, undoHide, hideNow } from './act
 export const dynamic = 'force-dynamic';
 
 export default async function ModerationPage() {
+  if (process.env.MANOCHAT_MODE === 'test') {
+    return <p>A moderação de comentários fica desativada nesta instalação de teste.</p>;
+  }
   const posts = await db.select({
     mediaId: moderatedMedia.mediaId,
     enabled: moderatedMedia.enabled,

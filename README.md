@@ -26,6 +26,7 @@ bash install.sh
 | --- | --- |
 | Instalar, parar ou solucionar um erro | [Manual de instalação](docs/instalacao.md) |
 | Criar o aplicativo, validar o webhook e renovar o token | [Configurar o Instagram](docs/meta.md) |
+| Testar DMs com uma lista de visitantes | [Homologação isolada](docs/testes.md) |
 | Criar regras e revisar os pedidos | [Usar o painel](docs/uso.md) |
 | Proteger os dados, atualizar e recuperar a instalação | [Operação e privacidade](docs/operacao.md) |
 | Integrar outro sistema ou configurar IA | [Integrações opcionais](docs/integracoes.md) |
