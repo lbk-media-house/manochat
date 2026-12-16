@@ -55,7 +55,7 @@ export async function revokeToken(accountId: string) {
   await db.transaction(async tx => {
     const result = await tx.update(accounts).set({
       igAccessToken: encrypt('REVOKED'), tokenExpiresAt: new Date(0), isActive: false, updatedAt: new Date(),
-      ...(test && { testReplies: false, testInviteHash: null, testInviteExpires: null,
+      ...(test && { testReplies: false, testSince: null, testInviteHash: null, testInviteExpires: null,
         testRevision: sql`${accounts.testRevision} + 1` })
     }).where(and(eq(accounts.id, accountId), test ? isNotNull(accounts.testVisitorIds) : isNull(accounts.testVisitorIds)))
       .returning({ id: accounts.id });
@@ -89,6 +89,7 @@ export async function saveTestVisitors(accountId: string, input: unknown) {
   const saved = await db.transaction(async tx => {
     const changed = await tx.update(accounts).set({
       testVisitorIds: [...new Set(ids)], testReplies: replies, testRevision: revision + 1,
+      testSince: sql`clock_timestamp()`,
       testInviteHash: null, testInviteExpires: null
     }).where(and(currentTest(accountId, revision), replies ? eq(accounts.isActive, true) : undefined, notInArray(accounts.igUserId, ids))).returning({ id: accounts.id });
     if (!changed.length) return false;

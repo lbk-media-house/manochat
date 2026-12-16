@@ -238,9 +238,13 @@ export async function processEvent(eventId: string): Promise<void> {
       // Uma edição da lista espera o envio em curso. Depois de salva, invalida toda a fila anterior.
       await db.transaction(async tx => {
         const [current] = await tx.select().from(accountsTable).where(eq(accountsTable.id, event.accountId)).for('share');
+        // Uma exclusão em cascata também pode tocar o evento. Trave primeiro a regra.
+        const [rule] = await tx.select().from(kwTable).where(eq(kwTable.id, matched.id)).for('update');
         const [pending] = await tx.select().from(eventsTable).where(eq(eventsTable.id, eventId)).for('update');
         if (pending?.status !== 'pending') return;
-        if (!current?.isActive || current.igAccessToken !== acc.igAccessToken || !mayProcess(current, pending)) {
+        if (!current?.isActive || current.igAccessToken !== acc.igAccessToken || !mayProcess(current, pending) ||
+            !rule?.isActive || rule.accountId !== current.id || rule.updatedAt.getTime() !== matched.updatedAt.getTime() ||
+            rule.dmMessage !== matched.dmMessage) {
           await tx.update(eventsTable).set(blocked).where(eq(eventsTable.id, eventId));
           return;
         }
@@ -250,17 +254,19 @@ export async function processEvent(eventId: string): Promise<void> {
     }
     dmRes = await deliver();
   } catch (err) {
+    // O rollback solta a trava da regra e ela pode ter sido removida antes deste registro.
+    const matchedKeywordId = testing ? null : matched.id;
     if (err instanceof MetaError && err.isRateLimit()) {
-      await db.update(eventsTable).set({ status: 'rate_limited', statusDetail: err.message, matchedKeywordId: matched.id, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
+      await db.update(eventsTable).set({ status: 'rate_limited', statusDetail: err.message, matchedKeywordId, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
       throw err;
     }
     if (err instanceof MetaError && err.isTokenInvalid()) {
-      await db.update(eventsTable).set({ status: 'matched_failed', statusDetail: 'token invalid', matchedKeywordId: matched.id, forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
+      await db.update(eventsTable).set({ status: 'matched_failed', statusDetail: 'token invalid', matchedKeywordId, forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
       logger.error({ accountId: acc.id }, 'IG token invalid');
       return;
     }
     const msg = 'Falha ao enviar a mensagem';
-    await db.update(eventsTable).set({ status: 'matched_failed', statusDetail: msg, matchedKeywordId: matched.id, forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
+    await db.update(eventsTable).set({ status: 'matched_failed', statusDetail: msg, matchedKeywordId, forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
     return;
   }
 

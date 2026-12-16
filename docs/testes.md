@@ -6,9 +6,12 @@ Para conhecer o painel sem enviar mensagens, use a [demonstração](instalacao.m
 
 Reserve um app da Meta, um domínio HTTPS e credenciais próprios. Prefira uma conta profissional de teste. Se a conta profissional já atende pessoas, confira primeiro as permissões, o [roteamento das conversas](https://developers.facebook.com/documentation/business-messaging/instagram-messaging/features/conversation-routing) e o comportamento das outras integrações. A lista do ManoChat controla somente esta instalação. Outra integração pode receber a mesma mensagem, inclusive o código de identificação. Se houver dúvida sobre o impacto, mantenha a conta fora deste teste.
 
-1. Siga as três primeiras etapas do [guia da Meta](meta.md). Habilite apenas os acessos de que precisa. Use um banco novo e conserve os arquivos e as chaves de cada ambiente separadamente.
-2. Execute `bash install.sh test`. Aponte o proxy da homologação para `127.0.0.1:3002`. Confira `/api/health`, a conta no painel e o aviso **Envios desativados**. Ative o segundo fator.
-3. Configure o webhook assinado no app de teste conforme a etapa 5 do guia, apenas para **messages**. Para inscrever a conta pelo servidor, use **`bash manage.sh test subscribe`**. O argumento `test` seleciona o ambiente de homologação. Sem ele, o comando opera na instalação normal.
+Siga as três primeiras etapas do [guia da Meta](meta.md). Habilite apenas os acessos de que precisa. Use um banco novo e conserve os arquivos e as chaves de cada ambiente separadamente.
+
+**Antes de inscrever a conta, confira o app que emitiu o token.** O ManoChat confirma a identidade da conta, mas não consegue distinguir dois tokens da mesma conta emitidos por apps diferentes. A inscrição usa o app associado ao token. Informar o ID do app de teste não impede uma alteração no app de produção se você usar a credencial errada.
+
+1. Execute `bash install.sh test`. Aponte o proxy da homologação para `127.0.0.1:3002`. Confira `/api/health`, a conta no painel e o aviso **Envios desativados**. Ative o segundo fator.
+2. Configure o webhook assinado no app de teste conforme a etapa 5 do guia, apenas para **messages**. Para inscrever a conta pelo servidor, use **`bash manage.sh test subscribe`**. O argumento `test` seleciona o ambiente de homologação. Sem ele, o comando opera na instalação normal.
 
 ## Identificar e autorizar
 
@@ -22,6 +25,7 @@ Reserve um app da Meta, um domínio HTTPS e credenciais próprios. Prefira uma c
 
 * A conta valida sua identidade, sem renovação automática de token nem importação automática de publicações. O administrador pode usar um novo token da mesma conta. Nunca compartilhe a autorização de outra instalação.
 * O filtro descarta eventos de terceiros antes de gravar ou enfileirar. O servidor ainda recebe o corpo da requisição. Desative o registro de conteúdo e credenciais no proxy. Um convite válido registra os identificadores e o horário, sem o texto do código. Mensagens dos autorizados seguem os [prazos de retenção de eventos](operacao.md#escolha-o-que-expira). A lista fica salva até que o administrador a altere.
+* Mantenha os relógios do banco e do servidor sincronizados. O filtro exige horário assinado posterior à última gravação da lista, em segundos ou milissegundos. Para mensagens, usa `messaging.timestamp`. Para comentários, usa `entry.time`, que indica o [envio da notificação](https://developers.facebook.com/documentation/instagram-platform/webhooks/setup), sem comprovar a data de criação do comentário. Notificações sem horário, com horário futuro ou no mesmo instante da autorização são descartadas. Faça um novo pedido após salvar.
 * Respostas públicas, moderação e chamadas à IA ficam desativadas. Casos que precisariam de classificação aguardam revisão. As demais regras, a prevenção de repetição e os intervalos continuam valendo.
 * Para incluir comentários, confirme separadamente as permissões, o isolamento da publicação e o ID do autor em `value.from.id`. Habilite o campo **comments** no app e execute `bash manage.sh test subscribe --comments` para inscrever ambos os campos. Se quiser vincular uma regra a uma publicação, `bash manage.sh test media` importa as publicações da conta. A resposta permitida continua sendo privada.
 

@@ -60,6 +60,7 @@ export async function POST(req: NextRequest) {
   let payload: any;
   try { payload = JSON.parse(body); } catch { return new NextResponse('Bad JSON', { status: 400 }); }
 
+  const receivedAt = Date.now();
   const parsed = parseEvents(payload);
   if (!parsed.length) return new NextResponse('OK', { status: 200 });
 
@@ -73,7 +74,7 @@ export async function POST(req: NextRequest) {
       for (const p of parsed) {
         const acc = active.get(p.accountIgUserId);
         if (!acc || !p.metaEventId || !p.fromIgUserId) continue;
-        const status = incomingStatus(acc, p);
+        const status = incomingStatus(acc, p, receivedAt);
         if (!status) continue;
         if (status === 'test_identified') {
           acc.testInviteHash = null;
@@ -108,7 +109,7 @@ export async function POST(req: NextRequest) {
   return new NextResponse('OK', { status: 200 });
 }
 
-function incomingStatus(acc: Account, event: ParsedEvent) {
+function incomingStatus(acc: Account, event: ParsedEvent, receivedAt: number) {
   if (acc.testVisitorIds === null) return 'pending';
   if (event.isEcho || !validVisitor(acc, event)) return null;
   if (event.rawText && inviteFormat.test(event.rawText)) {
@@ -117,5 +118,10 @@ function incomingStatus(acc: Account, event: ParsedEvent) {
       ? 'test_identified' : null;
   }
   if (!acc.testVisitorIds.includes(event.fromIgUserId)) return null;
+  // Um webhook descartado pode voltar depois da inclusão do ID ou após expirar o histórico.
+  const time = event.notificationTime;
+  if (!acc.testSince || !time || !Number.isSafeInteger(time)) return null;
+  const notifiedAt = time < 10_000_000_000 ? time * 1000 : time;
+  if (notifiedAt <= acc.testSince.getTime() || notifiedAt > receivedAt) return null;
   return acc.testReplies ? 'pending' : 'test_received';
 }

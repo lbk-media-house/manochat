@@ -13,6 +13,7 @@ export const accounts = pgTable('accounts', {
   // null identifica instalações comuns. Uma lista vazia bloqueia todos os visitantes.
   testVisitorIds: text('test_visitor_ids').array(),
   testReplies: boolean('test_replies').notNull().default(false),
+  testSince: timestamp('test_since', { withTimezone: true }),
   testRevision: integer('test_revision').notNull().default(0),
   testInviteHash: text('test_invite_hash'),
   testInviteExpires: timestamp('test_invite_expires', { withTimezone: true }),

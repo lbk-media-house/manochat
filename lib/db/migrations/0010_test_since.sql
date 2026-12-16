@@ -1,0 +1,1 @@
+ALTER TABLE "accounts" ADD COLUMN "test_since" timestamp with time zone;

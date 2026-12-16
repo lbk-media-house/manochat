@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { getServerSession } from 'next-auth';
@@ -19,6 +20,7 @@ vi.mock('@/lib/queue/boss', () => ({ QUEUE_PROCESS_EVENT: 'test', getBoss: async
 vi.mock('@/lib/llm/classifier', () => ({ classifyIntent: vi.fn() }));
 vi.mock('@/lib/llm/moderator', () => ({ moderateComment: vi.fn() }));
 vi.mock('@/lib/meta/client', () => ({
+  MetaError: class extends Error {},
   sendDmToUser: vi.fn(async () => ({ messageId: 'direct' })),
   sendDmToCommenter: vi.fn(async () => ({ messageId: 'private' })),
   postCommentOnMedia: vi.fn(), setCommentHidden: vi.fn()
@@ -30,18 +32,22 @@ const secret = randomBytes(32);
 let accountId: string;
 const read = () => db.select().from(events);
 const message = (mid: string, id = visitor, text = 'guia', recipient = owner) =>
-  ({ sender: { id }, recipient: { id: recipient }, message: { mid, text } });
+  ({ timestamp: Date.now(), sender: { id }, recipient: { id: recipient }, message: { mid, text } });
 const comment = (id: string, sender = visitor) =>
   ({ field: 'comments', value: { id, media: { id: '101' }, text: 'guia', from: { id: sender, username: 'exemplo' } } });
-async function post(messaging: unknown[], changes: unknown[] = [], id = owner) {
-  const body = JSON.stringify({ object: 'instagram', entry: [{ id, messaging, changes }] });
+async function post(messaging: unknown[], changes: unknown[] = [], id = owner, time: number | null = Date.now()) {
+  const body = JSON.stringify({ object: 'instagram', entry: [{ id, time: time ?? undefined, messaging, changes }] });
   const signature = 'sha256=' + createHmac('sha256', secret.toString('hex')).update(body).digest('hex');
   expect((await POST(new NextRequest('http://localhost/api/webhook/meta', {
     method: 'POST', body, headers: { 'x-hub-signature-256': signature }
   }))).status).toBe(200);
 }
-const save = (ids = visitor, replies = false, revision = 0) =>
-  saveTestVisitors(accountId, { ids, replies, revision });
+async function save(ids = visitor, replies = false, revision = 0) {
+  const ok = await saveTestVisitors(accountId, { ids, replies, revision });
+  // Os relógios dos eventos simulados têm resolução de milissegundos.
+  if (ok) await new Promise(resolve => setTimeout(resolve, 3));
+  return ok;
+}
 
 beforeEach(async () => {
   vi.clearAllMocks();
@@ -199,4 +205,47 @@ it('desconectar o teste interrompe a fila e exige nova permissão depois da reco
   await post([message('2')]);
   expect(await read()).toHaveLength(1);
   expect(sendDmToUser).not.toHaveBeenCalled();
+});
+
+it('não reaproveita notificações antigas, mesmo após nova autorização e limpeza do histórico', async () => {
+  const old = Date.now() - 60_000;
+  await post([{ ...message('1'), timestamp: old }], [comment('2')], owner, Math.floor(old / 1000));
+  await save(visitor, true);
+  await post([{ ...message('1'), timestamp: old }], [comment('2')], owner, Math.floor(old / 1000));
+  await post([{ ...message('3'), timestamp: undefined }, { ...message('4'), timestamp: Date.now() + 3600000 }], [comment('5')], owner, null);
+  expect(await read()).toHaveLength(0);
+  expect(queue).not.toHaveBeenCalled();
+  await save(visitor, false, 1);
+  const observed = { ...message('6'), timestamp: Date.now() };
+  await post([observed]);
+  expect(await read()).toMatchObject([{ status: 'test_received' }]);
+  await db.delete(events);
+  await save(visitor, true, 2);
+  await post([observed]);
+  expect(await read()).toHaveLength(0);
+  expect(queue).not.toHaveBeenCalled();
+});
+
+it('protege a regra durante o envio, mesmo que outra sessão tente apagá-la', async () => {
+  await save(visitor, true);
+  await post([message('1')]);
+  const [row] = await read();
+  let locked = false;
+  vi.mocked(sendDmToUser).mockImplementationOnce(async () => {
+    try {
+      await db.transaction(async tx => {
+        await tx.execute(sql`set local lock_timeout = '100ms'`);
+        await tx.delete(keywords);
+      });
+    } catch (err) {
+      locked = (err as { cause?: { code: string } }).cause?.code === '55P03';
+    }
+    return { messageId: 'sent' };
+  });
+  await processEvent(row.id);
+  expect(locked).toBe(true);
+  await db.delete(keywords);
+  await processEvent(row.id);
+  expect(sendDmToUser).toHaveBeenCalledTimes(1);
+  expect(await read()).toMatchObject([{ status: 'matched_sent' }]);
 });
