@@ -9,7 +9,8 @@ export async function GET() {
     const [health] = await db.execute(sql`select
       exists(select 1 from ops_heartbeat where name='worker' and at>now()-interval '10 minutes') as worker,
       exists(select 1 from ops_heartbeat where name='instagram' and at>now()-interval '90 minutes') as validated,
-      exists(select 1 from accounts where is_active and ig_user_id <> 'demo') as connected,
+      exists(select 1 from accounts where is_active and ig_user_id <> 'demo'
+        and (token_expires_at is null or token_expires_at > now())) as connected,
       exists(select 1 from accounts where ig_user_id='demo') as demo,
       not exists(select 1 from events where status='pending' and received_at < now()-interval '15 minutes') as current_queue,
       (select count(*) from events where status='matched_failed' and processed_at > now()-interval '1 hour') < 3 as sending`);

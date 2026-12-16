@@ -1,5 +1,7 @@
 import { db, accounts, settings, users } from '@/lib/db';
-import { eq } from 'drizzle-orm';
+import { formatDateTime } from '@/lib/format-date';
+import { tokenRefreshEnabled } from '@/lib/ig/connection';
+import { eq, sql } from 'drizzle-orm';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { Settings as SettingsIcon, AtSign, Sliders, ShieldOff } from 'lucide-react';
@@ -17,8 +19,16 @@ export const dynamic = 'force-dynamic';
 
 export default async function SettingsPage({searchParams}: {searchParams:Promise<{connection?:string}>}) {
   const connection = (await searchParams).connection;
-  const [acc] = await db.select().from(accounts).limit(1);
+  const [acc] = await db.select({
+    id: accounts.id, igUsername: accounts.igUsername, isActive: accounts.isActive,
+    tokenExpiresAt: accounts.tokenExpiresAt,
+    expired: sql<boolean>`coalesce(${accounts.tokenExpiresAt} <= now(), false)`,
+    overdue: sql<boolean>`coalesce(${accounts.tokenExpiresAt} <= now() + interval '3 days',
+      ${accounts.updatedAt} < now() - interval '30 hours')`
+  }).from(accounts).limit(1);
   if (!acc) return <p>Nenhuma conta cadastrada. Execute o instalador.</p>;
+  const automatic = tokenRefreshEnabled();
+  const { expired, overdue } = acc;
   const [s] = await db.select().from(settings).where(eq(settings.accountId, acc.id)).limit(1);
 
   const session = await getServerSession(authOptions);
@@ -65,9 +75,21 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
 
       <Card className="gap-4 p-6">
         <h2 className="font-semibold flex items-center gap-2"><AtSign className="w-4 h-4 text-muted-foreground" /> Conta Instagram</h2>
-        <p className="text-sm break-words">@{acc.igUsername} / {acc.isActive ? 'Ativa' : 'Desativada'}</p>
+        <p className="text-sm break-words">@{acc.igUsername} / {!acc.isActive ? 'Desativada' : expired ? 'Acesso vencido' : 'Ativa'}</p>
         {process.env.MANOCHAT_MODE === 'demo' ? <p>Você está em uma demonstração local. Nenhuma mensagem sai desta instalação.</p> : <>
-          <p className="text-sm">Confira o acesso no painel da Meta e substitua o token antes do vencimento. O novo token deve pertencer à mesma conta.</p>
+          {acc.isActive && !expired && (
+            <p className="text-sm text-pretty">
+              {automatic ? 'Renovação automática ativada.' : 'Renovação manual. Troque o token antes do vencimento.'}{' '}
+              {acc.tokenExpiresAt ? `Validade confirmada até ${formatDateTime(acc.tokenExpiresAt)} (São Paulo).`
+                : automatic ? 'A primeira renovação confirma a validade do token.' : 'Confira a validade no painel da Meta.'}
+            </p>
+          )}
+          {acc.isActive && (expired || (automatic && overdue)) && (
+            <p role="alert" className="text-destructive text-sm text-pretty">
+              {expired ? 'O token venceu. Gere outro na Meta e conecte a mesma conta.'
+                : 'A renovação ainda não foi confirmada. Confira as permissões e a validade do token na Meta.'}
+            </p>
+          )}
           {connection === 'failed' && <p role="alert" className="text-destructive">O token não foi aceito. Confira a conta e as permissões na Meta.</p>}
           {connection === 'ok' && <p role="status">Token atualizado para esta conta.</p>}
           <form action={saveToken} className="flex flex-wrap gap-2">

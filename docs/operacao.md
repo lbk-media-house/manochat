@@ -15,6 +15,7 @@ Proteja os arquivos `.env.demo` e `.env.live` com acesso exclusivo à conta do s
 | `META_APP_ID`, `META_APP_SECRET` | Identificam o app e validam a assinatura do webhook |
 | `IG_WEBHOOK_VERIFY_TOKEN` | Verificador escolhido pelo operador. Se mudar, repita a validação no painel da Meta. |
 | `IG_ACCESS_TOKEN` | Autorização inicial. Depois do cadastro, use **Configurações** para substituir o token. |
+| `MANOCHAT_TOKEN_REFRESH` | Use `auto` para renovação pelo worker ou `manual` se outro serviço administra o token. Sem valor, a renovação é manual. Veja o [guia do Instagram](meta.md#7-mantenha-o-acesso). |
 | `MANOCHAT_API_TOKEN`, `LLM_*` | [Integrações opcionais](integracoes.md) |
 
 ## Dados e retenção
@@ -53,7 +54,9 @@ curl -fsS http://127.0.0.1:3001/api/health
 docker compose --env-file .env.live logs --tail 40 worker
 ```
 
-O primeiro endpoint verifica a aplicação web. O segundo retorna 503 se o banco ou o worker falhar, se a fila atrasar mais de 15 minutos ou se ocorrerem pelo menos três falhas recentes de envio em uma hora. No modo conectado, também requer conta ativa e identidade confirmada nos últimos 90 minutos. O worker valida a cada hora. Confirme a entrega real de eventos após mudanças na Meta, pois a saúde não verifica a assinatura da conta no webhook.
+O primeiro endpoint verifica a aplicação web. O segundo retorna 503 se o banco ou o worker falhar, se a fila atrasar mais de 15 minutos ou se ocorrerem pelo menos três falhas recentes de envio em uma hora. No modo conectado, também requer conta ativa, identidade confirmada nos últimos 90 minutos e validade não vencida quando conhecida. O worker valida a cada hora. Confirme a entrega real de eventos após mudanças na Meta, pois a saúde não verifica a assinatura da conta no webhook.
+
+A renovação usa uma chamada HTTPS de servidor para servidor. A Meta exige a credencial na consulta de renovação. Desative o registro de endereços completos, parâmetros e cabeçalhos também nas requisições de saída, inclusive no monitoramento. O worker registra uma falha sem mostrar a credencial. A substituição fica cifrada no banco. Uma cópia anterior pode conter um token que já não funciona.
 
 Use uma origem HTTPS dedicada, controle acesso ao painel, monitore falhas e aplique limites de tráfego no proxy. Evite registrar URLs com parâmetros de busca. O painel usa sessões com validade de 30 dias e permite ativar autenticação por aplicativo. Guarde os códigos de recuperação antes de fechar a tela. A instalação não envia e-mails de redefinição.
 
@@ -71,7 +74,7 @@ docker compose --env-file .env.live exec -T db pg_restore --list < "$backup" >/d
 
 Verifique se todos os comandos passaram. Para atualizar, leia as mudanças, selecione uma versão revisada e execute `bash install.sh live`. Repita as verificações de saúde. Para demo, troque o arquivo por `.env.demo` e use `bash install.sh`.
 
-Para recuperar, use um servidor isolado com saída de rede bloqueada para a Meta. Baixe o mesmo commit e as imagens antes do isolamento. Restaure o arquivo de configuração original com permissão 600. Confirme que o volume de destino está vazio e que a variável `backup` aponta para a cópia correta. Suba apenas o banco e espere que esteja saudável.
+Para recuperar, use um servidor isolado com saída de rede bloqueada para a Meta e para o provedor de IA. Defina `MANOCHAT_TOKEN_REFRESH=manual` na cópia da configuração até encerrar o ensaio. Baixe o mesmo commit e as imagens antes do isolamento. Restaure o arquivo de configuração original com permissão 600. Confirme que o volume de destino está vazio e que a variável `backup` aponta para a cópia correta. Suba apenas o banco e espere que esteja saudável.
 
 ```bash
 docker compose --env-file .env.live up -d --wait db
