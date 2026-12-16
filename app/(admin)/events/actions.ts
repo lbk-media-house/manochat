@@ -25,7 +25,7 @@ export async function releaseEvent(eventId: string) {
   if (!released.length) throw new Error('evento não está segurado');
 
   const boss = await getBoss();
-  await boss.send(QUEUE_PROCESS_EVENT, { eventId, force: true });
+  await boss.send(QUEUE_PROCESS_EVENT, { eventId });
 
   revalidatePath('/events');
 }

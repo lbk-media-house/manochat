@@ -13,7 +13,6 @@ vi.mock('@/lib/meta/client', () => ({
 
 import { processEvent } from '@/worker/handlers/process-event';
 import { postCommentOnMedia } from '@/lib/meta/client';
-import { invalidateCache } from '@/worker/keyword-cache';
 
 let accountId: string;
 let kwId: string;
@@ -31,10 +30,9 @@ beforeAll(async () => {
     accountId, primaryTerm: 'preço', dmMessage: 'https://example.org', isActive: true, fuzzyEnabled: true
   }).returning();
   kwId = kw.id;
-  invalidateCache();
 });
 
-afterEach(async () => { await db.delete(dedupSends); await db.delete(events); invalidateCache(); });
+afterEach(async () => { await db.delete(dedupSends); await db.delete(events); });
 
 async function insertEvent(over: Partial<any> = {}): Promise<string> {
   const [e] = await db.insert(events).values({

@@ -15,7 +15,6 @@ vi.mock('@/lib/meta/client', () => ({
 vi.mock('@/lib/llm/moderator', () => ({ moderateComment: vi.fn(async () => 'manter') }));
 
 import { processEvent } from '@/worker/handlers/process-event';
-import { invalidateCache } from '@/worker/keyword-cache';
 import { setCommentHidden, sendDmToCommenter } from '@/lib/meta/client';
 import { moderateComment } from '@/lib/llm/moderator';
 
@@ -24,6 +23,7 @@ const MODERADO = 'media_moderado';
 const LIVRE = 'media_livre';
 
 let accountId: string;
+let keywordId: string;
 
 beforeAll(async () => {
   process.env.MASTER_KEY = crypto.randomBytes(32).toString('hex');
@@ -37,16 +37,16 @@ beforeAll(async () => {
   }).returning();
   accountId = acc.id;
 
-  await db.insert(keywords).values({
+  const [keyword] = await db.insert(keywords).values({
     accountId, primaryTerm: 'cadernoazul', mediaId: null,
     dmMessage: 'LINK', isActive: true, fuzzyEnabled: false
-  });
+  }).returning();
+  keywordId = keyword.id;
   await db.insert(settings).values({ accountId, intentGuardEnabled: false });
   await db.insert(igMedia).values({
     id: MODERADO, accountId, permalink: 'https://www.instagram.com/reel/DemoPost101/',
     shortcode: 'DemoPost101', mediaType: 'VIDEO', caption: 'Publicação de exemplo para testes locais'
   });
-  invalidateCache();
 });
 
 beforeEach(async () => {
@@ -57,7 +57,6 @@ beforeEach(async () => {
   vi.mocked(setCommentHidden).mockReset().mockResolvedValue(undefined);
   vi.mocked(sendDmToCommenter).mockClear();
   vi.mocked(moderateComment).mockReset().mockResolvedValue('manter');
-  invalidateCache();
 });
 
 async function comentario(mediaId: string, texto: string, commentId: string, fromUser = '11223344', rawPayload: unknown = {}) {
@@ -256,7 +255,7 @@ describe('post com moderação ligada', () => {
     const [ev] = await db.insert(events).values({
       accountId, eventType: 'comment', status: 'pending',
       fromIgUserId: '55555', metaObjectId: MODERADO, metaEventId: 'c_forcado',
-      rawText: 'cadernoazul', rawPayload: {}, receivedAt: new Date(), forceRequested: true
+      rawText: 'cadernoazul', rawPayload: {}, receivedAt: new Date(), forceRequested: true, matchedKeywordId: keywordId
     }).returning();
     await processEvent(ev.id);
 

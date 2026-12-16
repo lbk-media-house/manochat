@@ -75,6 +75,29 @@ describe('instruções da instalação', () => {
     expect(vi.mocked(logger.warn).mock.calls).toEqual([['LLM falhou']]);
   });
 
+  it.each(['length','content_filter','tool_calls'])('recusa saídas interrompidas por %s', async finish_reason => {
+    for (const content of ['PEDIDO','OCULTAR']) {
+      request.mockResolvedValueOnce(Response.json({ choices: [{ finish_reason, message: { content } }] }));
+    }
+    expect(await classifyIntent(message)).toBe('conversa');
+    expect(await moderateComment(comment)).toBe('manter');
+  });
+
+  it.each(['erro', 'objeto', 'conflito', 'recusa'])('descarta uma resposta HTTP 200 com %s', async problem => {
+    for (const content of ['PEDIDO', 'OCULTAR']) {
+      const choice = { message: { content } };
+      const alternatives = {
+        erro: { error: { code: 500 }, choices: [choice] },
+        objeto: { choices: { 0: choice } },
+        conflito: { choices: [choice, { message: { content: content === 'PEDIDO' ? 'CONVERSA' : 'MANTER' } }] },
+        recusa: { choices: [{ message: { content, refusal: 'recusa' } }] }
+      };
+      request.mockResolvedValueOnce(Response.json(alternatives[problem as keyof typeof alternatives]));
+    }
+    expect(await classifyIntent(message)).toBe('conversa');
+    expect(await moderateComment(comment)).toBe('manter');
+  });
+
   it('mantém a demonstração isolada com instruções personalizadas', async () => {
     vi.stubEnv('MANOCHAT_MODE', 'demo');
     vi.stubEnv('LLM_INTENT_PROMPT', 'Regra de exemplo');

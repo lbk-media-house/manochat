@@ -74,7 +74,7 @@ Para a conta conectada, use `.env.live` no comando de parada e `bash install.sh 
 | Cadastro falhou | Confira `docker compose --env-file .env.demo logs --tail 40 setup`. Em modo conectado use `.env.live`. Verifique os campos e o acesso à Meta. Corrija o arquivo em um editor privado e repita o comando. |
 | Não consegue entrar | Use o endereço exato de `NEXTAUTH_URL`. Cinco tentativas inválidas em 15 minutos bloqueiam o e-mail. Espere 15 minutos sem novas tentativas. Confira o relógio para o segundo fator. |
 | Saúde retorna 503 | Veja `docker compose --env-file .env.demo logs --tail 40 web worker`. Confira o banco e o worker. No modo conectado confira também o token, os envios e a fila. |
-| A regra nova ainda não aparece | O worker mantém regras em memória por até um minuto. Recarregue a lista de eventos. |
+| A regra nova ainda não aparece | Confira se a regra está ativa e se vale para a publicação usada no teste. O worker consulta as regras ao processar cada evento novo. |
 | Perdi o arquivo de configuração | Restaure a cópia protegida junto do banco. Gerar outra chave mestra impede a leitura dos dados cifrados anteriormente. |
 
 Para pedir ajuda, informe etapa, sistema operacional, versão, código HTTP e uma descrição sem dados pessoais. Não cole arquivos de configuração, logs integrais, mensagens, capturas do painel ou a saída de `docker compose config`.

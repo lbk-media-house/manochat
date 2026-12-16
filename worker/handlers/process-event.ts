@@ -1,24 +1,23 @@
 import { db, events as eventsTable, accounts as accountsTable, keywords as kwTable, dedupSends, settings as settingsTable, igMedia, moderatedMedia, moderationActions } from '@/lib/db';
-import { eq, and, gt, sql } from 'drizzle-orm';
+import { eq, and, gt, isNull, or, sql } from 'drizzle-orm';
 import { matchKeyword } from '@/lib/matching/match';
 import { sendDmToCommenter, sendDmToUser, postCommentOnMedia, setCommentHidden, MetaError } from '@/lib/meta/client';
 import { decrypt } from '@/lib/crypto';
-import { getKeywordsFor, keywordsForMedia } from '../keyword-cache';
 import { logger } from '@/lib/logger';
 import { buildSignals } from '@/lib/intent/signals';
-import { decide } from '@/lib/intent/gate';
+import { accountIntentMode, decide, matchesReviewPhrase } from '@/lib/intent/gate';
 import { classifyIntent } from '@/lib/llm/classifier';
 import { moderateComment } from '@/lib/llm/moderator';
 
-export async function processEvent(eventId: string, opts: { force?: boolean } = {}): Promise<void> {
+export async function processEvent(eventId: string): Promise<void> {
   let decisionReasonForSend = 'intencao_clara';
 
   const [event] = await db.select().from(eventsTable).where(eq(eventsTable.id, eventId)).limit(1);
   if (!event) { logger.warn({ eventId }, 'event not found'); return; }
   if (event.status !== 'pending') { logger.info({ eventId, status: event.status }, 'event already processed'); return; }
 
-  const force = Boolean(opts.force || event.forceRequested);
-  if (force) logger.info({ eventId, fromPayload: Boolean(opts.force), fromRow: Boolean(event.forceRequested) }, 'processando evento liberado manualmente');
+  const force = event.forceRequested === true;
+  if (force) logger.info({ eventId }, 'processando evento liberado manualmente');
 
   const [acc] = await db.select().from(accountsTable).where(eq(accountsTable.id, event.accountId)).limit(1);
   if (!acc) throw new Error(`account ${event.accountId} not found`);
@@ -104,9 +103,16 @@ export async function processEvent(eventId: string, opts: { force?: boolean } = 
     }
   }
 
-  const kws = await getKeywordsFor(event.accountId);
+  // O painel grava as políticas em outro processo. Leia as regras ativas a cada evento.
   const mediaId = event.eventType === 'comment' ? event.metaObjectId : null;
-  const match = matchKeyword(event.rawText, keywordsForMedia(kws, mediaId));
+  const rules = await db.select().from(kwTable).where(and(
+    eq(kwTable.accountId, event.accountId), eq(kwTable.isActive, true),
+    or(isNull(kwTable.mediaId), mediaId ? eq(kwTable.mediaId, mediaId) : undefined)
+  )).orderBy(kwTable.createdAt, kwTable.id);
+  // A liberação nunca autoriza a resposta de outra regra, mesmo se a original foi excluída.
+  const eligible = force ? rules.filter(rule => rule.id === event.matchedKeywordId) : rules;
+  const specific = mediaId ? matchKeyword(event.rawText, eligible.filter(rule => rule.mediaId === mediaId)) : null;
+  const match = specific ?? matchKeyword(event.rawText, eligible.filter(rule => rule.mediaId === null));
   if (!match) {
     await db.update(eventsTable).set({ status: 'no_match', forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
     return;
@@ -115,17 +121,18 @@ export async function processEvent(eventId: string, opts: { force?: boolean } = 
 
   const [setting] = await db.select().from(settingsTable).where(eq(settingsTable.accountId, event.accountId)).limit(1);
 
-  const guardEnabled = setting?.intentGuardEnabled ?? true;
-  if (guardEnabled && !force) {
+  if (!force) {
+    const mode = matched.intentMode ?? accountIntentMode(setting);
     const signals = await buildSignals({
       accountId: event.accountId,
       fromIgUserId: event.fromIgUserId,
       eventType: event.eventType,
       match,
+      reviewPhrase: matchesReviewPhrase(event.rawText, setting?.reviewPhrases ?? []),
       conversationWindowH: setting?.conversationWindowH ?? 24
     });
 
-    const decision = decide(signals);
+    const decision = decide(signals, mode);
 
     let holdReason: string | null = null;
     let sendReason: string = 'intencao_clara';
@@ -135,7 +142,7 @@ export async function processEvent(eventId: string, opts: { force?: boolean } = 
     } else if (decision.action === 'gray') {
       const verdict = await classifyIntent({
         text: event.rawText,
-        keyword: matched.primaryTerm,
+        keyword: match.term,
         channel: signals.channel
       });
       if (verdict === 'pedido') {
@@ -152,7 +159,7 @@ export async function processEvent(eventId: string, opts: { force?: boolean } = 
       await db.update(eventsTable).set({
         status: 'held',
         decisionReason: holdReason,
-        decisionSignals: signals,
+        decisionSignals: { ...signals, mode },
         matchedKeywordId: matched.id,
         forceRequested: null,
         processedAt: new Date()

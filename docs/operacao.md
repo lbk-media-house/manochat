@@ -60,6 +60,12 @@ A renovação usa uma chamada HTTPS de servidor para servidor. A Meta exige a cr
 
 Use uma origem HTTPS dedicada, controle acesso ao painel, monitore falhas e aplique limites de tráfego no proxy. Evite registrar URLs com parâmetros de busca. O painel usa sessões com validade de 30 dias e permite ativar autenticação por aplicativo. Guarde os códigos de recuperação antes de fechar a tela. A instalação não envia e-mails de redefinição.
 
+## Atualizar o filtro de intenção
+
+A migração `0008_intent_modes` acrescenta campos opcionais na conta e na regra e uma lista vazia de expressões. Preserve os arquivos e o banco antes de atualizar. Se o filtro anterior estava ativo, o novo padrão é **Somente o termo**. A antiga autorização automática de comentários de até dez palavras ou mensagens com alta cobertura do termo deixa de valer. Para voltar a consultar o classificador em mensagens com contexto, escolha **Termo e pedidos por IA**. Uma conta que tinha desativado o filtro continua com **Qualquer ocorrência**.
+
+Confira o modo das regras antes de reativar o worker. As regras sem escolha própria herdam a conta. O histórico retido continua disponível para revisão, sem reprocessamento automático. Um worker antigo ignora os novos campos. Ao voltar de versão, restaure a cópia anterior do banco e confirme o comportamento dos envios no ambiente isolado.
+
 ## Backup, atualização e recuperação
 
 Guarde em local privado o commit instalado, os arquivos de configuração, incluindo `.env.live.ia` se existir, e uma cópia do banco. Execute na pasta do repositório com um diretório de backup externo protegido. O exemplo cria um arquivo novo na pasta acima do projeto. Transfira para armazenamento cifrado e teste a restauração.

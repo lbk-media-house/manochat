@@ -1,12 +1,12 @@
 # ManoChat
 
-Responda por mensagem privada a quem pedir um material no Instagram. Você define a palavra, a mensagem e, se quiser, a publicação em que a regra vale. O painel mostra quais pedidos foram atendidos, quais ficaram para revisão e por quê.
+Configure respostas privadas no Instagram. Você escolhe as palavras, as mensagens e as publicações em que cada regra vale. Também pode [definir quando enviar](docs/uso.md#quando-enviar-a-dm) para a conta inteira ou para cada regra. O painel mostra quais pedidos foram atendidos, quais ficaram para revisão e por quê.
 
 O ManoChat roda no seu servidor. Cada instalação atende uma conta profissional do Instagram e um administrador. A demonstração funciona com dados fictícios, sem credenciais da Meta e sem serviço de IA.
 
 ## Experimente no computador
 
-Você precisa de Git, Bash, Docker com Compose v2, OpenSSL e curl. No Windows, use o terminal do WSL 2 com Docker disponível.
+Você precisa de Git, Bash, Docker com Compose 2.24.0 ou posterior, OpenSSL e curl. No Windows, use o terminal do WSL 2 com Docker disponível.
 
 ```bash
 git clone https://github.com/lbk-media-house/manochat.git
@@ -16,7 +16,7 @@ bash install.sh
 
 1. Informe o e-mail de acesso e crie uma senha. O instalador gera as chaves e prepara o banco.
 2. Abra [localhost:3000](http://localhost:3000) e entre com esses dados. Deixe o segundo fator vazio no primeiro acesso.
-3. Em **Visão geral**, mantenha `guia` e clique em **Simular comentário**. Atualize **Eventos** para ver o resultado. Teste outra frase para comparar.
+3. Em **Visão geral**, mantenha `guia` e clique em **Simular comentário**. Atualize **Eventos** para ver o resultado. Com a configuração inicial, um comentário como `já recebi o guia` fica para revisão.
 
 **Para conectar sua conta**, siga o [guia da Meta](docs/meta.md). Uma instalação separada começa sem regras ativas. Você escolhe quando habilitar os envios.
 

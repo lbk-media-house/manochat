@@ -47,9 +47,9 @@ async function main() {
   const boss = await getBoss();
   await boss.work(QUEUE_PROCESS_EVENT, { batchSize: 4 }, async jobs => {
     for (const job of jobs) {
-      const { eventId, force } = job.data as { eventId: string; force?: boolean };
-      logger.info({ eventId, jobId: job.id, force: Boolean(force) }, 'processing event');
-      await processEvent(eventId, { force: Boolean(force) });
+      const { eventId } = job.data as { eventId: string };
+      logger.info({ eventId, jobId: job.id }, 'processing event');
+      await processEvent(eventId);
     }
   });
   logger.info('worker started, listening for jobs');

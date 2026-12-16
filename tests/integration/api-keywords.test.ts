@@ -1,7 +1,12 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { db, accounts, keywords, igMedia } from '@/lib/db';
 import { eq } from 'drizzle-orm';
+
+import { updateKeyword } from '@/app/(admin)/keywords/actions';
+
+vi.mock('next-auth', () => ({ getServerSession: async () => ({ user: { email: 'admin@example.invalid' } }) }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 const TOKEN = 'f'.repeat(64);
 let accountId: string;
@@ -53,6 +58,26 @@ describe('POST /api/keywords', () => {
   it('413 com payload acima de 8 KB', async () => {
     const res = await post({ primaryTerm: 'x', dmMessage: 'y'.repeat(9000) });
     expect(res.status).toBe(413);
+  });
+  it('a API herda a conta e não pode substituir a decisão escolhida no painel', async () => {
+    const body = { primaryTerm: 'horários', dmMessage: 'Mensagem fictícia' };
+    expect((await post(body)).status).toBe(201);
+    const [created] = await db.select().from(keywords);
+    expect(created.intentMode).toBeNull();
+    await db.update(keywords).set({ intentMode: 'review' }).where(eq(keywords.id, created.id));
+    expect((await post({ ...body, intentMode: 'any' })).status).toBe(400);
+    expect((await post({ ...body, dmMessage: 'Outra mensagem' })).status).toBe(200);
+    const [changed] = await db.select().from(keywords);
+    expect(changed.intentMode).toBe('review');
+  });
+  it('permite escolher o modo no painel mesmo com textos no limite da API', async () => {
+    const data = { primaryTerm: 'a'.repeat(200), variations: ['b'.repeat(200)], dmMessage: 'c'.repeat(4000), replyText: 'd'.repeat(2000) };
+    const res = await post(data);
+    expect(res.status).toBe(201);
+    const { id } = await res.json();
+    await updateKeyword(id, { ...data, mediaId: null, intentMode: 'review', isActive: true, fuzzyEnabled: false });
+    const [row] = await db.select().from(keywords).where(eq(keywords.id, id));
+    expect(row).toMatchObject({ ...data, intentMode: 'review' });
   });
   it('201 cria a palavra na conta única, normalizada', async () => {
     const res = await post({ primaryTerm: '  Teste-API ', variations: ['TesteApi'], dmMessage: 'https://example.org/x', replyText: 'ok' });

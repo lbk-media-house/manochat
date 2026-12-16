@@ -12,7 +12,6 @@ vi.mock('@/lib/meta/client', () => ({
 }));
 
 import { processEvent } from '@/worker/handlers/process-event';
-import { invalidateCache } from '@/worker/keyword-cache';
 
 const ACCOUNT_IG = '1000001';
 const USER = '11223344';
@@ -38,13 +37,11 @@ beforeAll(async () => {
     { accountId, primaryTerm: 'copa', mediaId: null, dmMessage: 'LINK-GLOBAL', isActive: true, fuzzyEnabled: false }
   ]);
   await db.insert(settings).values({ accountId });
-  invalidateCache();
 });
 
 beforeEach(async () => {
   await db.delete(dedupSends);
   await db.delete(events);
-  invalidateCache();
 });
 
 async function processarComentario(mediaId: string, metaEventId: string, fromUser = USER) {

@@ -17,7 +17,6 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/lib/queue/boss', () => ({ QUEUE_PROCESS_EVENT: 'process-event', getBoss: vi.fn(async () => ({ send: bossSend })) }));
 
 import { processEvent } from '@/worker/handlers/process-event';
-import { invalidateCache } from '@/worker/keyword-cache';
 import { sendDmToCommenter, sendDmToUser } from '@/lib/meta/client';
 import { releaseEvent } from '@/app/(admin)/events/actions';
 
@@ -40,7 +39,6 @@ beforeAll(async () => {
   }).returning();
   keywordId = kw.id;
   await db.insert(settings).values({ accountId });
-  invalidateCache();
 });
 
 beforeEach(async () => {
@@ -58,14 +56,14 @@ async function inserirDm(rawText: string, metaEventId: string) {
 }
 
 describe('guard de intenção no worker', () => {
-  it('segura conversa que casou por semelhança com palavra comum', async () => {
+  it('segura conversa que casou por semelhança com outro termo', async () => {
     const id = await inserirDm('A gente está de férias no litoral', 'mid_1');
     await processEvent(id);
     const [ev] = await db.select().from(events).where(eq(events.id, id));
     expect(ev.status).toBe('held');
-    expect(ev.decisionReason).toBe('fuzzy_palavra_comum');
+    expect(ev.decisionReason).toBe('aproximada');
     expect(ev.matchedKeywordId).toBe(keywordId);
-    expect(ev.decisionSignals).toMatchObject({ matchedToken: 'gente', matchedTokenIsCommonWord: true });
+    expect(ev.decisionSignals).toMatchObject({ matchedToken: 'gente', kind: 'fuzzy' });
   });
 
   it('envia quando a mensagem é só a palavra', async () => {
@@ -90,7 +88,9 @@ describe('guard de intenção no worker', () => {
     const primeiro = await inserirDm('gentez', 'mid_5');
     await processEvent(primeiro);
     const segundo = await inserirDm('gentez', 'mid_6');
-    await processEvent(segundo, { force: true });
+    await processEvent(segundo);
+    await releaseEvent(segundo);
+    await processEvent(segundo);
     const [ev] = await db.select().from(events).where(eq(events.id, segundo));
     expect(ev.status).toBe('matched_sent');
   });
@@ -180,7 +180,8 @@ describe('liberação manual de evento segurado', () => {
     await expect(releaseEvent(id)).rejects.toThrow('evento não está segurado');
     expect(bossSend).toHaveBeenCalledTimes(1);
 
-    await processEvent(id, { force: true });
+    expect(bossSend).toHaveBeenCalledWith('process-event', { eventId: id });
+    await processEvent(id);
     await processEvent(id);
 
     expect(vi.mocked(sendDmToUser)).toHaveBeenCalledTimes(1);

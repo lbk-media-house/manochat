@@ -5,7 +5,26 @@
 1. Na demonstração, abra **Palavras-chave** e crie uma regra com o termo `caderno` e a mensagem `Aqui está seu caderno de exemplo.`.
 2. Selecione **Todos os posts**, deixe o comentário público vazio e desative a correspondência aproximada para começar. Salve a regra ativa.
 3. Em **Visão geral**, simule um comentário com `caderno`. Atualize **Eventos**. O envio é simulado. Cada simulação representa um visitante diferente.
-4. Repita com uma frase sem a palavra. Compare os resultados e filtre pelo termo na página de eventos.
+4. Com a configuração inicial, simule `já recebi o caderno`. A mensagem fica para revisão. Repita com uma frase sem a palavra. O resultado deve ser `no_match`.
+
+## Quando enviar a DM
+
+Em **Configurações**, escolha **Quando enviar a DM** e salve. Cada palavra-chave começa em **Padrão da conta**. Ao criar ou editar uma regra, você pode fazer uma escolha diferente só para ela. Volte a **Padrão da conta** para acompanhar mudanças futuras. A nova escolha vale a partir da próxima leitura da regra pelo worker.
+
+| Escolha | Comportamento |
+| --- | --- |
+| **Somente o termo** | Padrão inicial. Envia quando o texto inteiro corresponde ao termo ou a uma variação cadastrada. Outras correspondências aguardam revisão. |
+| **Termo e pedidos por IA** | Envia o termo isolado. Para uma mensagem com mais contexto, consulta o classificador da instalação. Só envia com confirmação de pedido. Sem provedor, na demonstração ou em caso de falha, esses casos aguardam revisão. |
+| **Revisão manual** | Toda correspondência aguarda liberação em **Eventos**, inclusive o termo isolado. |
+| **Qualquer ocorrência** | Envia quando há correspondência, inclusive em críticas, recusas ou erros de digitação aceitos pela regra. Use com cuidado. Dispensa o filtro de conversa e a consulta de intenção. |
+
+Nos comentários, as regras da publicação têm prioridade sobre as gerais. Dentro de cada grupo, o texto inteiro tem preferência. Depois vêm as palavras ou frases completas, a junção das palavras, o plural e a aproximação por distância de edição. Entre duas correspondências literais parciais, vence a mais longa. Em caso de empate, vale a regra mais antiga. Evite repetir variações em regras diferentes.
+
+A comparação ignora caixa, acentos latinos e pontuação. Se a única diferença for um símbolo, como em `agenda 👎` para o termo `agenda`, os dois primeiros modos aguardam revisão sem consultar a IA. Você pode cadastrar uma variação que inclua o símbolo desejado. Uma variação pode ser uma frase. Se o termo for `agenda`, cadastre `quero a agenda` como variação para aceitar esse pedido sem IA. Evite cadastrar expressões de recusa como variações. Os modos **Somente o termo** e **Termo e pedidos por IA** retêm aproximações por distância de edição e pedidos já atendidos pela mesma regra. Em conversas humanas recentes, uma mensagem privada com contexto também fica para revisão.
+
+**Expressões para revisão** vale para todas as regras da conta. Cadastre até 50 expressões, uma por linha, com no máximo 120 caracteres cada. Use expressões do seu público, como `não quero` ou `already received`. O sistema compara sequências contíguas de palavras inteiras, sem usar expressões regulares. Uma correspondência impede a DM automática mesmo em **Qualquer ocorrência**. A análise de intenção é dispensada. Essas expressões não alteram a moderação de comentários, que é independente.
+
+Em **Eventos**, confira o motivo antes de usar **Enviar mesmo assim**. A liberação manual autoriza o envio mesmo quando uma expressão reteve a mensagem. A autorização vale só para a regra original. Se ela tiver sido excluída, desativada ou deixar de corresponder, o evento termina em `no_match`. Verifique o texto atual da DM e o comentário público configurado. O intervalo entre envios continua valendo.
 
 ## Com uma conta conectada
 
@@ -13,7 +32,7 @@ Uma regra geral pode alcançar comentários em várias publicações e mensagens
 
 Comece com um termo exclusivo, uma conta de teste autorizada e uma mensagem privada curta. Uma resposta pública configurada é um comentário visível na publicação após o envio privado. Confira também o padrão em **Configurações**. Deixe os dois campos vazios se quiser só a mensagem privada.
 
-O filtro de intenção usa o texto, o histórico recente e o canal. Uma conversa humana ou um pedido repetido pode ficar retido. Em **Eventos**, revise o motivo antes de liberar. A liberação manual pode enviar outra mensagem real. Respeite os limites da Meta. Um envio marcado como concluído indica a resposta da API ou do simulador, sem confirmação de leitura.
+Respeite os limites da Meta. Um envio marcado como concluído indica a resposta da API ou do simulador, sem confirmação de leitura.
 
 Em **Configurações**, ajuste o intervalo por usuário, a janela de conversa e o segundo fator. Guarde os códigos de recuperação em local protegido. A interface exibe horários de São Paulo.
 
