@@ -5,6 +5,7 @@ it.each(['scripts/setup.ts', 'worker/index.ts'])('%s rejeita prazo inválido ant
   const invalid = 'entrada-invalida-de-teste';
   const result = spawnSync(process.execPath, ['--import', 'tsx', entry], {
     env: {
+      NODE_ENV: 'test',
       DOTENV_CONFIG_PATH: '/dev/null',
       DATABASE_URL: 'postgres://127.0.0.1:1/manochat_test',
       MANOCHAT_MODE: 'demo',
