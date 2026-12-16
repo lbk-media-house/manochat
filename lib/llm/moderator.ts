@@ -37,7 +37,7 @@ export function parseModerationVerdict(raw: string | null): ModerationVerdict {
 
 export async function moderateComment(input: ModerationInput): Promise<ModerationVerdict> {
   const raw = await ask({
-    system: MODERATOR_SYSTEM_PROMPT,
+    system: process.env.LLM_MODERATION_PROMPT || MODERATOR_SYSTEM_PROMPT,
     user: buildModeratorUserMessage(input),
     maxTokens: 8
   });

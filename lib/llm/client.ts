@@ -14,8 +14,9 @@ export async function ask({ system, user, maxTokens }: AskParams): Promise<strin
   const apiKey = process.env.LLM_API_KEY;
   const model = process.env.LLM_MODEL;
 
-  if (!baseUrl?.startsWith('https://') || !apiKey || !model) {
-
+  if (!baseUrl?.startsWith('https://') || !apiKey || !model) return null;
+  if (!system.trim() || Buffer.byteLength(system, 'utf8') > 16 * 1024) {
+    logger.warn('Confira o conteúdo e o tamanho das instruções da IA');
     return null;
   }
 
@@ -45,8 +46,8 @@ export async function ask({ system, user, maxTokens }: AskParams): Promise<strin
     const body = await res.json() as { choices?: { message?: { content?: string } }[] };
     const content = body.choices?.[0]?.message?.content;
     return typeof content === 'string' ? content : null;
-  } catch (err) {
-    logger.warn({ err }, 'LLM falhou');
+  } catch {
+    logger.warn('LLM falhou');
     return null;
   } finally {
     clearTimeout(timer);

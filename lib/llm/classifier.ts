@@ -36,7 +36,7 @@ export function parseVerdict(raw: string | null): IntentVerdict {
 
 export async function classifyIntent(params: ClassifyParams): Promise<IntentVerdict> {
   const raw = await ask({
-    system: CLASSIFIER_SYSTEM_PROMPT,
+    system: process.env.LLM_INTENT_PROMPT || CLASSIFIER_SYSTEM_PROMPT,
     user: buildUserPrompt(params),
     maxTokens: 8
   });

@@ -36,3 +36,18 @@ Um provedor compatível com Chat Completions pode classificar pedidos ambíguos 
 | `LLM_API_KEY` | Credencial de acesso ao provedor |
 
 Antes de ativar, confira custos, privacidade e retenção do provedor. O texto recebido pode sair do seu servidor, junto com a palavra e o canal ou parte da legenda e o contexto do comentário. Se o serviço faltar, falhar ou devolver resposta inconclusiva, um pedido ambíguo fica retido e um comentário é mantido. O modo demo não consulta o provedor.
+
+### Personalizar as instruções da IA
+
+Cada instalação pode trocar as instruções de sistema de uma tarefa sem alterar a outra. Com a variável ausente ou vazia, o worker usa a instrução original. O texto configurado substitui a instrução inteira. Mantenha a orientação para tratar mensagens e legendas como dados, ignorar ordens nesse conteúdo e responder com uma única palavra.
+
+| Variável opcional | Respostas aceitas | Na dúvida |
+| --- | --- | --- |
+| `LLM_INTENT_PROMPT` | `PEDIDO` ou `CONVERSA` | `CONVERSA` |
+| `LLM_MODERATION_PROMPT` | `OCULTAR` ou `MANTER` | `MANTER` |
+
+Edite `.env.live` e coloque o texto entre aspas simples. O Compose aceita várias linhas dentro dessas aspas. Cada instrução pode ocupar até 16 KiB em UTF-8. Se contiver apenas espaços ou quebras de linha, ou passar do limite, o worker pula a consulta dessa tarefa e aplica a decisão conservadora.
+
+Somente o worker recebe essas variáveis pelo Compose. O provedor de IA recebe as instruções a cada consulta. Quem administra o Docker também consegue ler a configuração. Evite segredos e dados pessoais. Mantenha o arquivo fora do Git, proteja as cópias e omita o conteúdo em relatos de erro.
+
+Aplique com `bash install.sh live` em uma instalação de teste autorizada. Compare pedidos, conversas, críticas e spam com exemplos fictícios antes de ativar na sua conta. Para voltar ao padrão, remova a variável e repita o comando.
