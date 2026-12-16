@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Comunicar uma falha de segurança em privado
+    url: https://github.com/lbk-media-house/manochat/security/advisories/new
+    about: Use este canal se o problema puder expor dados ou permitir acesso indevido.
+  - name: Consultar os manuais
+    url: https://github.com/lbk-media-house/manochat/blob/main/docs/README.md
+    about: Veja os passos de instalação, conexão com a Meta e diagnóstico.
