@@ -38,7 +38,7 @@ Por exemplo, para remover apenas as tentativas de acesso com mais de sete dias, 
 
 Faça um backup antes de definir ou reduzir um prazo. Confira se o prazo cobre a janela de conversa e o intervalo entre envios configurados no painel. A remoção de eventos também descarta seus identificadores de webhook. Uma nova entrega do mesmo evento pode voltar a ser processada.
 
-Aplique as mudanças com `bash install.sh` na demonstração ou `bash install.sh live` na instalação conectada. O worker lê a configuração antes de aceitar tarefas. Um valor inválido impede a partida e o log identifica a variável. O worker aplica os prazos **já na inicialização** e a cada 24 horas, inclusive sobre dados restaurados. Para interromper a limpeza, esvazie os campos e repita o instalador. Isso não recupera registros que já foram apagados.
+Aplique as mudanças com `bash install.sh` na demonstração ou `bash install.sh live` na instalação conectada. A preparação e o worker validam os prazos antes de processar tarefas. Um valor inválido impede a partida. Veja o nome da variável nos logs de `setup` ou `worker`. O worker aplica os prazos **já na inicialização** e a cada 24 horas, inclusive sobre dados restaurados. Para interromper a limpeza, esvazie os campos e repita o instalador. Isso não recupera registros que já foram apagados.
 
 A lista de publicações é um cache local de até 60 páginas de 50 itens por sincronização. Uma publicação removida na origem pode permanecer no cache.
 

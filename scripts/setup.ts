@@ -5,8 +5,10 @@ import {sql} from 'drizzle-orm';
 import {db, accounts, users, settings, keywords} from '@/lib/db';
 import {encrypt, decrypt} from '@/lib/crypto';
 import {identify} from '@/lib/ig/connection';
+import {readRetention, RetentionConfigError} from '@/worker/retention';
 
 async function setup() {
+  readRetention(process.env);
   const mode = z.enum(['demo','live']).parse(process.env.MANOCHAT_MODE);
   const demo = mode === 'demo';
   const key = z.string().regex(/^[a-f0-9]{64}$/i).parse(process.env.MASTER_KEY);
@@ -45,6 +47,10 @@ async function setup() {
   });
 }
 setup().then(()=>{console.log('Cadastro inicial verificado.');process.exit(0)}).catch((error:unknown)=>{
+  if (error instanceof RetentionConfigError) {
+    console.error(error.message);
+    process.exit(1);
+  }
   const fields = error instanceof z.ZodError ? ' Confira os formatos do cadastro, chaves e dados do app.' : '';
   console.error('Não foi possível iniciar. Confira o modo, a base, as chaves e o acesso ao Instagram.' + fields);
   process.exit(1);
