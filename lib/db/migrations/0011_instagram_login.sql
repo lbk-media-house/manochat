@@ -1,0 +1,1 @@
+ALTER TABLE "accounts" ADD COLUMN "ig_login" text DEFAULT 'instagram' NOT NULL;

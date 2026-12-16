@@ -1,3 +1,4 @@
+import { instagramLogin } from '@/lib/ig/login';
 import { connectedMode } from '@/lib/test-visitors';
 import { db } from '@/lib/db';
 import { sql } from 'drizzle-orm';
@@ -10,7 +11,7 @@ export async function GET() {
     const [health] = await db.execute(sql`select
       exists(select 1 from ops_heartbeat where name='worker' and at>now()-interval '10 minutes') as worker,
       exists(select 1 from ops_heartbeat where name='instagram' and at>now()-interval '90 minutes') as validated,
-      exists(select 1 from accounts where is_active and ig_user_id <> 'demo'
+      exists(select 1 from accounts where is_active and ig_user_id <> 'demo' and ig_login = ${instagramLogin()}
         and (test_visitor_ids is not null) = ${process.env.MANOCHAT_MODE === 'test'}
         and (token_expires_at is null or token_expires_at > now())) as connected,
       exists(select 1 from accounts where ig_user_id='demo') as demo,

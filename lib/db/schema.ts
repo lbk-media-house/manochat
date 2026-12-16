@@ -1,9 +1,11 @@
+import { loginTypes } from '../ig/login';
 import { intentModes } from '../intent/types';
 import { pgEnum, pgTable, uuid, text, boolean, integer, timestamp, jsonb, uniqueIndex, index } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 export const accounts = pgTable('accounts', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+  igLogin: text('ig_login', { enum: loginTypes }).notNull().default('instagram'),
   igUserId: text('ig_user_id').notNull().unique(),
   igUsername: text('ig_username').notNull(),
   igAccessToken: text('ig_access_token').notNull(),

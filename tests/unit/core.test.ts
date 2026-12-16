@@ -95,7 +95,7 @@ describe('Dados sintéticos',()=>{
     const fetchMock=vi.fn();vi.stubGlobal('fetch',fetchMock);
     expect(await ask({system:'',user:'',maxTokens:1})).toBeNull();
     await setCommentHidden('dummy',true,'synthetic');
-    expect((await sendDmToUser('dummy','abc','synthetic')).messageId).toBeTruthy();
+    expect((await sendDmToUser('dummy','abc','synthetic','demo')).messageId).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
   });
   it('autentica o texto cifrado e rejeita uma chave diferente',()=>{

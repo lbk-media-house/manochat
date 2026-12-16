@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import {sql} from 'drizzle-orm';
 import {db, accounts, users, settings, keywords} from '@/lib/db';
 import {encrypt, decrypt} from '@/lib/crypto';
+import {instagramLogin, LoginConfigError} from '@/lib/ig/login';
 import {identify, tokenRefreshEnabled, RefreshConfigError} from '@/lib/ig/connection';
 import {readRetention, RetentionConfigError} from '@/worker/retention';
 
@@ -12,13 +13,16 @@ async function setup() {
   tokenRefreshEnabled();
   const mode = z.enum(['demo','live','test']).parse(process.env.MANOCHAT_MODE);
   const demo = mode === 'demo';
+  const igLogin = instagramLogin();
+  if (demo && igLogin !== 'instagram') throw new LoginConfigError('A demonstração dispensa login unificado.');
   const key = z.string().regex(/^[a-f0-9]{64}$/i).parse(process.env.MASTER_KEY);
   const verify = z.string().min(32).parse(process.env.IG_WEBHOOK_VERIFY_TOKEN);
   const appId = demo ? 'demo' : z.string().regex(/^\d+$/).parse(process.env.META_APP_ID);
   const rows = await db.select().from(accounts).limit(2);
   const current = rows[0];
-  if (rows.length > 1 || (current && (current.metaAppId !== appId || (current.testVisitorIds !== null) !== (mode === 'test') || (current.igUserId === 'demo') !== demo))) {
-    throw new Error('Esta base já está associada a outra instalação.');
+  if (rows.length > 1 || (current && (current.metaAppId !== appId || current.igLogin !== igLogin ||
+      (current.testVisitorIds !== null) !== (mode === 'test') || (current.igUserId === 'demo') !== demo))) {
+    throw new LoginConfigError('Esta base já está associada a outra instalação. Confira o app, o login e o modo.');
   }
   if (current) decrypt(current.igAccessToken);
   const newToken = process.env.IG_ACCESS_TOKEN?.trim();
@@ -35,7 +39,7 @@ async function setup() {
       await tx.insert(users).values({email, name:'Administrador', passwordHash:await bcrypt.hash(password,12)});
     }
     if (!current && identity && token) {
-      const [account] = await tx.insert(accounts).values({igUserId:identity.user_id,
+      const [account] = await tx.insert(accounts).values({igLogin, igUserId:identity.user_id,
         igUsername:identity.username, igAccessToken:encrypt(token), tokenExpiresAt:null,
         testVisitorIds:mode === 'test' ? [] : null, metaAppId:appId, webhookVerifyToken:verify}).returning();
       await tx.insert(settings).values({accountId:account.id});
@@ -48,7 +52,7 @@ async function setup() {
   });
 }
 setup().then(()=>{console.log('Cadastro inicial verificado.');process.exit(0)}).catch((error:unknown)=>{
-  if (error instanceof RetentionConfigError || error instanceof RefreshConfigError) {
+  if (error instanceof RetentionConfigError || error instanceof RefreshConfigError || error instanceof LoginConfigError) {
     console.error(error.message);
     process.exit(1);
   }

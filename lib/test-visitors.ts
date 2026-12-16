@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { instagramLogin } from '@/lib/ig/login';
 import type { Account, Event } from '@/lib/db';
 
 export const visitorId = /^[1-9][0-9]{0,31}$/;
@@ -9,8 +10,8 @@ export function connectedMode() {
   return process.env.MANOCHAT_MODE === 'live' || process.env.MANOCHAT_MODE === 'test';
 }
 
-export function matchingInstallation(account: Pick<Account, 'testVisitorIds'>) {
-  return (process.env.MANOCHAT_MODE === 'test') === (account.testVisitorIds !== null);
+export function matchingInstallation(account: Pick<Account, 'testVisitorIds' | 'igLogin'>) {
+  return account.igLogin === instagramLogin() && (process.env.MANOCHAT_MODE === 'test') === (account.testVisitorIds !== null);
 }
 
 type Incoming = Pick<Event, 'eventType' | 'metaObjectId' | 'fromIgUserId'>;

@@ -3,6 +3,7 @@ import { connectedMode, matchingInstallation } from '@/lib/test-visitors';
 import { decrypt, encrypt } from '@/lib/crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { graphRequest, identify, refreshAccessToken, tokenRefreshEnabled } from './connection';
+import { accountNode } from './login';
 import { parseMediaPage } from './media-sync';
 
 async function activeAccount() {
@@ -56,7 +57,7 @@ export async function validateAccount() {
 export async function syncMedia() {
   if (!connectedMode()) throw new Error('Sincronização exige modo conectado.');
   const {account, token} = await validateAccount();
-  let url: string | null = 'me/media?limit=50&fields=id,permalink,media_type,caption,timestamp';
+  let url: string | null = accountNode(account.igUserId) + '/media?limit=50&fields=id,permalink,media_type,caption,timestamp';
   for (let page = 0; url && page < 60; page++) {
     const body = await graphRequest(url, token);
     if (!Array.isArray((body as { data?: unknown })?.data)) throw new Error('Página de mídia inválida');

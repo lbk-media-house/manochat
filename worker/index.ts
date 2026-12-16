@@ -3,6 +3,7 @@ import { getBoss, QUEUE_PROCESS_EVENT } from '@/lib/queue/boss';
 import { db, events } from '@/lib/db';
 import { eq, lt, and, sql } from 'drizzle-orm';
 import { processEvent } from './handlers/process-event';
+import { LoginConfigError } from '@/lib/ig/login';
 import { tokenRefreshEnabled, RefreshConfigError } from '@/lib/ig/connection';
 import { renewTokenIfDue, syncMedia, validateAccount } from '@/lib/ig/maintenance';
 import { prune, readRetention, RetentionConfigError } from './retention';
@@ -89,7 +90,7 @@ async function main() {
 }
 
 main().catch(err => {
-  if (err instanceof RetentionConfigError || err instanceof RefreshConfigError) logger.fatal(err.message);
+  if (err instanceof RetentionConfigError || err instanceof RefreshConfigError || err instanceof LoginConfigError) logger.fatal(err.message);
   else logger.fatal({ err }, 'worker crashed');
   process.exit(1);
 });

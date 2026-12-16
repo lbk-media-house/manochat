@@ -1,6 +1,5 @@
 import { logger } from '@/lib/logger';
-
-import { GRAPH_BASE as BASE } from '@/lib/ig/connection';
+import { accountNode, graphBase } from '@/lib/ig/login';
 
 export class MetaError extends Error {
   constructor(public code: number, public type: string, message: string, public httpStatus: number) {
@@ -10,12 +9,13 @@ export class MetaError extends Error {
   isRateLimit() { return this.code === 4 || this.code === 17 || this.code === 32 || this.code === 613; }
 }
 
-async function callGraph(path: string, init: RequestInit, accessToken: string): Promise<any> {
+async function callGraph(target: string | { senderId: string }, init: RequestInit, accessToken: string): Promise<any> {
   if (process.env.MANOCHAT_MODE === 'demo') return { id: crypto.randomUUID() };
-  if (process.env.MANOCHAT_MODE !== 'live' && !(process.env.MANOCHAT_MODE === 'test' && path === '/me/messages')) {
+  if (process.env.MANOCHAT_MODE !== 'live' && !(process.env.MANOCHAT_MODE === 'test' && typeof target !== 'string')) {
     throw new Error('Operação desativada neste modo');
   }
-  const url = `${BASE}${path}`;
+  const resource = typeof target === 'string' ? target : '/' + accountNode(target.senderId) + '/messages';
+  const url = graphBase() + resource;
   const res = await fetch(url, {
     ...init, redirect: 'error', signal: AbortSignal.timeout(10000),
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}`, ...(init.headers ?? {}) }
@@ -29,20 +29,22 @@ async function callGraph(path: string, init: RequestInit, accessToken: string): 
   return json;
 }
 
-export async function sendDmToCommenter(commentId: string, text: string, accessToken: string): Promise<{ messageId: string }> {
-  const json = await callGraph('/me/messages', {
+async function sendMessage(recipient: { id: string } | { comment_id: string }, text: string, accessToken: string, senderId: string) {
+  const json = await callGraph({ senderId }, {
     method: 'POST',
-    body: JSON.stringify({ recipient: { comment_id: commentId }, message: { text } })
+    body: JSON.stringify({ recipient, message: { text } })
   }, accessToken);
-  return { messageId: json.message_id ?? json.id ?? '' };
+  const messageId = json.message_id ?? json.id;
+  if (typeof messageId !== 'string' || !messageId.trim()) throw new Error('A Meta não confirmou o envio da mensagem.');
+  return { messageId };
 }
 
-export async function sendDmToUser(igUserId: string, text: string, accessToken: string): Promise<{ messageId: string }> {
-  const json = await callGraph('/me/messages', {
-    method: 'POST',
-    body: JSON.stringify({ recipient: { id: igUserId }, message: { text } })
-  }, accessToken);
-  return { messageId: json.message_id ?? json.id ?? '' };
+export function sendDmToCommenter(commentId: string, text: string, accessToken: string, senderId: string) {
+  return sendMessage({ comment_id: commentId }, text, accessToken, senderId);
+}
+
+export function sendDmToUser(igUserId: string, text: string, accessToken: string, senderId: string) {
+  return sendMessage({ id: igUserId }, text, accessToken, senderId);
 }
 
 export async function postCommentOnMedia(mediaId: string, message: string, accessToken: string): Promise<{ commentId: string }> {
