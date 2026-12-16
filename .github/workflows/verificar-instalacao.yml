@@ -45,7 +45,11 @@ jobs:
           page=read('/')
           form=next(f for f in re.findall(r'<form\b.*?</form>',page,re.S) if 'Simular comentário' in f)
           action=re.search(r'name="(\$ACTION_ID_[a-zA-Z0-9]+)"',form).group(1)
-          read('/',{action:'','text':'guia'})
+          boundary='----DemoManoChatBoundary'
+          payload=''.join(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n' for k,v in [(action,''),('text','guia')])+f'--{boundary}--\r\n'
+          request=urllib.request.Request(host+'/',data=payload.encode(),headers={'Origin':host,'Content-Type':'multipart/form-data; boundary='+boundary})
+          with client.open(request,timeout=20) as response:
+              assert response.url==host+'/events', 'O painel não redirecionou a Eventos'
           PY
           for i in {1..30}; do
             status=$(docker compose --env-file .env.demo exec -T db psql -U manochat -Atc "select status from events where raw_text='guia'")
