@@ -30,7 +30,7 @@ Em **Instagram**, escolha **Adicionar conta**, faça login no Instagram e autori
 | O instalador solicita | Onde obter |
 | --- | --- |
 | ID do aplicativo | Em **Configurações do app > Básico**, copie o App ID numérico da aplicação Meta. O ManoChat descobre o ID da conta pelo token. |
-| Segredo do app | Na mesma tela, use **Mostrar** no App Secret da aplicação que assina as notificações. Esse valor valida a assinatura dos eventos recebidos. |
+| Segredo do app | Na configuração da API com login do Instagram, localize o **Instagram App Secret** da integração que assina os eventos. Confira a assinatura com um evento de teste. O token de acesso e o verificador do webhook têm outras funções. |
 | Token da conta | A credencial de usuário do Instagram que você acabou de gerar. Ela autoriza as chamadas da API. |
 | Verificador do webhook | Crie uma sequência aleatória exclusiva com pelo menos 32 caracteres no seu gerenciador. Você vai repetir exatamente esse valor na etapa 5. |
 
@@ -87,7 +87,13 @@ O comando consulta a identidade e envia um POST para `/{id-da-conta}/subscribed_
 
 ## 7. Mantenha o acesso
 
-A Meta [documenta validade de 60 dias para o token gerado no painel](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started). O acesso pode ser revogado antes. Anote a emissão e programe a renovação. Gere outro token da mesma conta, abra **Configurações**, substitua o token e confira a saúde e os eventos. A renovação é manual. O instalador não substitui o token de uma conta existente.
+O [token gerado no painel](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started) tem validade de até 60 dias. A Meta permite [renovar um token de longa duração](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login) com pelo menos 24 horas de emissão, ainda válido e com a permissão `instagram_business_basic`.
+
+Em uma **nova instalação conectada**, o instalador grava `MANOCHAT_TOKEN_REFRESH=auto` em `.env.live`. Em uma **instalação existente**, o campo ausente ou vazio mantém a renovação manual. Para mudar, defina `auto` ou `manual` e repita `bash install.sh live`. Se outro serviço já administra o token, mantenha `manual`. A demonstração nunca renova tokens.
+
+O worker verifica a necessidade de renovação ao iniciar e a cada seis horas. Quando a validade ainda é desconhecida, ele aguarda pelo menos 24 horas após o cadastro ou a troca manual. Use um token recém-gerado para evitar que ele vença durante essa espera. Após a primeira renovação, **Configurações** mostra a validade informada pela Meta. A próxima tentativa ocorre quando faltarem dez dias ou menos.
+
+O worker confirma a identidade antes da renovação e com o novo token. Uma falha mantém a credencial armazenada e permite outra tentativa no próximo ciclo. Uma troca manual ou desconexão feita nesse intervalo tem prioridade. Se o acesso vencer, for revogado ou continuar sem confirmação, gere outro token da mesma conta, abra **Configurações** e use **Validar e conectar**. Confira a saúde e os eventos. Repetir o instalador não troca o token de uma conta existente.
 
 Para interromper o acesso, use **Desconectar localmente**, remova também a integração e as inscrições na Meta e revogue o token. Confira as cópias de segurança.
 

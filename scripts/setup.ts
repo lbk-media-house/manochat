@@ -4,11 +4,12 @@ import bcrypt from 'bcryptjs';
 import {sql} from 'drizzle-orm';
 import {db, accounts, users, settings, keywords} from '@/lib/db';
 import {encrypt, decrypt} from '@/lib/crypto';
-import {identify} from '@/lib/ig/connection';
+import {identify, tokenRefreshEnabled, RefreshConfigError} from '@/lib/ig/connection';
 import {readRetention, RetentionConfigError} from '@/worker/retention';
 
 async function setup() {
   readRetention(process.env);
+  tokenRefreshEnabled();
   const mode = z.enum(['demo','live']).parse(process.env.MANOCHAT_MODE);
   const demo = mode === 'demo';
   const key = z.string().regex(/^[a-f0-9]{64}$/i).parse(process.env.MASTER_KEY);
@@ -47,7 +48,7 @@ async function setup() {
   });
 }
 setup().then(()=>{console.log('Cadastro inicial verificado.');process.exit(0)}).catch((error:unknown)=>{
-  if (error instanceof RetentionConfigError) {
+  if (error instanceof RetentionConfigError || error instanceof RefreshConfigError) {
     console.error(error.message);
     process.exit(1);
   }
