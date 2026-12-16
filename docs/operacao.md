@@ -21,7 +21,26 @@ Proteja os arquivos `.env.demo` e `.env.live` com acesso exclusivo à conta do s
 
 O PostgreSQL armazena o cadastro, o hash da senha, o token do Instagram e o segredo TOTP cifrados, os códigos de recuperação protegidos e o verificador do webhook. O verificador é consultado como texto. Os textos de mensagens, nomes de usuário, IDs, regras, legendas e decisões de moderação também ficam legíveis no banco. Use armazenamento e cópias cifrados.
 
-Na inicialização e depois diariamente, o worker remove eventos finalizados recebidos há mais de 30 dias, decisões de moderação e registros de deduplicação com mais de 30 dias, tentativas de autenticação com mais de sete dias e cadastros TOTP provisórios vencidos. Eventos pendentes, cadastro, regras, mídias e configuração continuam na base. A lista de publicações é um cache local de até 60 páginas de 50 itens por sincronização. Uma publicação removida na origem pode permanecer no cache.
+### Escolha o que expira
+
+Por padrão, o worker preserva o histórico. Isso também vale para quem atualiza uma instalação antiga sem definir os prazos. Antes, o worker apagava eventos, decisões de moderação e registros de envio após 30 dias e tentativas de acesso após sete. Revise a política de privacidade da sua instalação e acompanhe o espaço no banco.
+
+Cada prazo é independente. No arquivo do ambiente, deixe a variável vazia ou ausente para preservar aquela categoria. Para autorizar a exclusão automática, informe um número inteiro de dias entre 1 e 36500, sem sinal, fração ou zeros à esquerda.
+
+| Variável | O que pode ser apagado |
+| --- | --- |
+| `MANOCHAT_RETENTION_EVENTS_DAYS` | Eventos encerrados, contando da data mais recente entre recebimento e processamento. Pedidos pendentes, retidos para revisão ou em estado desconhecido ficam protegidos. |
+| `MANOCHAT_RETENTION_MODERATION_DAYS` | Decisões de moderação, contando da última ação de criação, ocultação ou reversão. Você perde o registro para desfazer a ação pelo painel. |
+| `MANOCHAT_RETENTION_DEDUP_DAYS` | Registros de envio, contando da data do envio. A mesma pessoa poderá receber outra vez o material. |
+| `MANOCHAT_RETENTION_AUTH_DAYS` | Tentativas de acesso, contando da data de cada tentativa. |
+
+Por exemplo, para remover apenas as tentativas de acesso com mais de sete dias, defina `MANOCHAT_RETENTION_AUTH_DAYS=7` e deixe os outros três campos vazios. O cadastro provisório de segundo fator vencido é descartado mesmo sem prazos. O segundo fator já ativado permanece intacto.
+
+Faça um backup antes de definir ou reduzir um prazo. Confira se o prazo cobre a janela de conversa e o intervalo entre envios configurados no painel. A remoção de eventos também descarta seus identificadores de webhook. Uma nova entrega do mesmo evento pode voltar a ser processada.
+
+Aplique as mudanças com `bash install.sh` na demonstração ou `bash install.sh live` na instalação conectada. O worker lê a configuração antes de aceitar tarefas. Um valor inválido impede a partida e o log identifica a variável. O worker aplica os prazos **já na inicialização** e a cada 24 horas, inclusive sobre dados restaurados. Para interromper a limpeza, esvazie os campos e repita o instalador. Isso não recupera registros que já foram apagados.
+
+A lista de publicações é um cache local de até 60 páginas de 50 itens por sincronização. Uma publicação removida na origem pode permanecer no cache.
 
 Defina uma política de retenção para mídia, fila, logs e backups. Para atender a pedidos de exclusão, localize os registros associados à conta, ao remetente e à publicação, confira também ações de moderação, provedores opcionais e cópias. O produto não automatiza todo esse processo. Mantenha informações de contato, privacidade e exclusão de dados disponíveis aos usuários.
 
@@ -59,4 +78,4 @@ docker compose --env-file .env.live up -d --wait db
 docker compose --env-file .env.live exec -T db pg_restore -U manochat --exit-on-error --single-transaction --no-owner -d manochat < "$backup"
 ```
 
-Verifique as tabelas, as regras, a fila e os eventos pendentes antes de reativar a saída. Uma cópia antiga pode conter envios ainda pendentes. Pare a instalação anterior antes de reativar a substituta. Ao retomar o serviço, execute `bash install.sh live`, confira o acesso e faça um teste controlado. Para reverter uma atualização incompatível, recupere juntos o commit e o banco anteriores.
+**Antes de iniciar o worker restaurado**, deixe os quatro prazos vazios na cópia da configuração para preservar o histórico durante a conferência. Versões antigas com limpeza fixa ignoram esses campos. Verifique as tabelas, as regras, a fila e os eventos pendentes antes de reativar a saída. Uma cópia antiga pode conter envios ainda pendentes. Pare a instalação anterior antes de reativar a substituta. Ao retomar o serviço, execute `bash install.sh live`, confira o acesso e faça um teste controlado. Para reverter uma atualização incompatível, recupere juntos o commit e o banco anteriores.
