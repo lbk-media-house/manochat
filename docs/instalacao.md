@@ -36,6 +36,8 @@ O instalador cria o arquivo de configuração com acesso restrito, gera chaves a
 
 Cada ambiente tem seu próprio volume. Use um de cada por máquina com a configuração padrão. Mantenha os arquivos de configuração junto da respectiva instalação. A troca de modo por edição de arquivo pode impedir a inicialização.
 
+O histórico fica guardado por padrão. Antes de usar uma conta real, escolha [quais registros expiram e quando](operacao.md#escolha-o-que-expira).
+
 ## 3. Confira
 
 Abra [localhost:3000](http://localhost:3000), entre, simule um comentário e confira **Eventos**. A [primeira regra](uso.md) usa a palavra `guia`. Para conferir pelo terminal, use a pasta do projeto.

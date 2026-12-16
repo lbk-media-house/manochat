@@ -14,6 +14,12 @@ x-env: &common
   MASTER_KEY: ${MASTER_KEY:?Execute install.sh}
   MANOCHAT_MODE: ${MANOCHAT_MODE:?Selecione demo ou live}
 
+x-retention: &retention
+  MANOCHAT_RETENTION_EVENTS_DAYS: ${MANOCHAT_RETENTION_EVENTS_DAYS:-}
+  MANOCHAT_RETENTION_MODERATION_DAYS: ${MANOCHAT_RETENTION_MODERATION_DAYS:-}
+  MANOCHAT_RETENTION_DEDUP_DAYS: ${MANOCHAT_RETENTION_DEDUP_DAYS:-}
+  MANOCHAT_RETENTION_AUTH_DAYS: ${MANOCHAT_RETENTION_AUTH_DAYS:-}
+
 services:
   db:
     image: postgres:17-alpine
@@ -41,7 +47,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      <<: *common
+      <<: [*common, *retention]
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       IG_WEBHOOK_VERIFY_TOKEN: ${IG_WEBHOOK_VERIFY_TOKEN:?Defina o verificador}
@@ -73,7 +79,7 @@ services:
     healthcheck:
       disable: true
     environment:
-      <<: *common
+      <<: [*common, *retention]
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}

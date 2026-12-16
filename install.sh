@@ -13,6 +13,7 @@ file=".env.$mode"
 unset COMPOSE_PROJECT_NAME COMPOSE_FILE MANOCHAT_MODE PORT NEXTAUTH_URL ADMIN_EMAIL ADMIN_PASSWORD
 unset IG_WEBHOOK_VERIFY_TOKEN DB_PASSWORD MASTER_KEY NEXTAUTH_SECRET META_APP_ID META_APP_SECRET
 unset IG_ACCESS_TOKEN MANOCHAT_API_TOKEN LLM_BASE_URL LLM_API_KEY LLM_MODEL
+unset MANOCHAT_RETENTION_EVENTS_DAYS MANOCHAT_RETENTION_MODERATION_DAYS MANOCHAT_RETENTION_DEDUP_DAYS MANOCHAT_RETENTION_AUTH_DAYS
 read_private() {
   local value
   read -rsp "$1 " value
@@ -48,6 +49,7 @@ if [[ ! -e "$file" ]]; then
     printf 'COMPOSE_PROJECT_NAME=manochat-%s\nMANOCHAT_MODE=%s\nPORT=%s\nNEXTAUTH_URL=%s\n' "$mode" "$mode" "$port" "$url"
     printf "ADMIN_EMAIL='%s'\nADMIN_PASSWORD='%s'\nIG_WEBHOOK_VERIFY_TOKEN='%s'\n" "$email" "$password" "$verify"
     printf 'DB_PASSWORD=%s\nMASTER_KEY=%s\nNEXTAUTH_SECRET=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" "$(openssl rand -hex 32)"
+    printf 'MANOCHAT_RETENTION_EVENTS_DAYS=\nMANOCHAT_RETENTION_MODERATION_DAYS=\nMANOCHAT_RETENTION_DEDUP_DAYS=\nMANOCHAT_RETENTION_AUTH_DAYS=\n'
     if [[ "$mode" == live ]]; then
       printf "META_APP_ID=%s\nMETA_APP_SECRET='%s'\nIG_ACCESS_TOKEN='%s'\n" "$app" "$secret" "$token"
     fi

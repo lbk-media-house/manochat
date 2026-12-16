@@ -4,6 +4,7 @@ import { db, events } from '@/lib/db';
 import { eq, lt, and, sql } from 'drizzle-orm';
 import { processEvent } from './handlers/process-event';
 import { syncMedia, validateAccount } from '@/lib/ig/maintenance';
+import { prune, readRetention, RetentionConfigError } from './retention';
 import { logger } from '@/lib/logger';
 
 const RECONCILE_INTERVAL_MS = 60_000;
@@ -39,6 +40,8 @@ async function reconcilePending() {
 
 async function main() {
   if (!['live','demo'].includes(process.env.MANOCHAT_MODE ?? '')) throw new Error('Modo inválido');
+  const policy = readRetention(process.env);
+  logger.info({ retention: policy }, 'Prazos de retenção em dias, null indica limpeza desativada');
   const boss = await getBoss();
   await boss.work(QUEUE_PROCESS_EVENT, { batchSize: 4 }, async jobs => {
     for (const job of jobs) {
@@ -57,19 +60,9 @@ async function main() {
       name text primary key,
       at timestamptz not null default now())`);
   await heartbeat();
-  const prune = async () => {
-    try {
-      await db.transaction(async tx => {
-        await tx.execute(sql`delete from events where received_at < now() - interval '30 days' and status <> 'pending'`);
-        await tx.execute(sql`delete from auth_attempts where attempted_at < now() - interval '7 days'`);
-        await tx.execute(sql`delete from moderation_actions where created_at < now() - interval '30 days'`);
-        await tx.execute(sql`delete from dedup_sends where sent_at < now() - interval '30 days'`);
-        await tx.execute(sql`delete from totp_setup_pending where expires_at < now()`);
-      });
-    } catch { logger.warn('Falha ao aplicar retenção'); }
-  };
-  void prune();
-  setInterval(prune, 86400000);
+  const clean = () => prune(policy).catch(() => logger.warn('Falha ao aplicar retenção'));
+  void clean();
+  setInterval(clean, 86400000);
   if (process.env.MANOCHAT_MODE === 'live') {
     const refresh = () => syncMedia().catch(() => logger.warn('Confira as permissões de mídia e o token no Instagram'));
     const validate = () => validateAccount().catch(() => logger.warn('Confira a conexão com o Instagram'));
@@ -82,4 +75,8 @@ async function main() {
   process.on('SIGTERM', async () => { logger.info('SIGTERM received, shutting down'); await boss.stop(); process.exit(0); });
 }
 
-main().catch(err => { logger.fatal({ err }, 'worker crashed'); process.exit(1); });
+main().catch(err => {
+  if (err instanceof RetentionConfigError) logger.fatal(err.message);
+  else logger.fatal({ err }, 'worker crashed');
+  process.exit(1);
+});
