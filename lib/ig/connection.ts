@@ -29,3 +29,38 @@ export async function subscribeAccount(id: string, token: string) {
   const result = await graphRequest(id + '/subscribed_apps?subscribed_fields=comments,messages', token, 'POST');
   z.object({ success: z.literal(true) }).parse(result);
 }
+
+export class RefreshConfigError extends Error {}
+
+export function tokenRefreshEnabled() {
+  if (process.env.MANOCHAT_MODE !== 'live') return false;
+  const mode = process.env.MANOCHAT_TOKEN_REFRESH || 'manual';
+  if (mode !== 'manual' && mode !== 'auto') {
+    throw new RefreshConfigError('MANOCHAT_TOKEN_REFRESH deve ser auto ou manual.');
+  }
+  return mode === 'auto';
+}
+
+const renewal = z.object({
+  access_token: z.string().min(1).max(4096).regex(/^[\x21-\x7e]+$/),
+  token_type: z.string().regex(/^bearer$/i),
+  expires_in: z.number().int().gt(86400).max(60 * 86400),
+  error: z.never().optional()
+});
+
+export async function refreshAccessToken(token: string) {
+  if (!tokenRefreshEnabled()) throw new Error('Renovação desativada');
+  // A Meta exige o token na consulta deste endpoint sem versão. Nunca propague URL ou erro original.
+  try {
+    const url = new URL('https://graph.instagram.com/refresh_access_token');
+    url.searchParams.set('grant_type', 'ig_refresh_token');
+    url.searchParams.set('access_token', token);
+    const response = await fetch(url, {
+      method: 'GET', redirect: 'error', signal: AbortSignal.timeout(15000), cache: 'no-store'
+    });
+    if (response.ok) return renewal.parse(await response.json());
+  } catch {
+    // Erros do transporte e da resposta podem conter credenciais.
+  }
+  throw new Error('A Meta não confirmou a renovação.');
+}

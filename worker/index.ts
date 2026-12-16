@@ -3,7 +3,8 @@ import { getBoss, QUEUE_PROCESS_EVENT } from '@/lib/queue/boss';
 import { db, events } from '@/lib/db';
 import { eq, lt, and, sql } from 'drizzle-orm';
 import { processEvent } from './handlers/process-event';
-import { syncMedia, validateAccount } from '@/lib/ig/maintenance';
+import { tokenRefreshEnabled, RefreshConfigError } from '@/lib/ig/connection';
+import { renewTokenIfDue, syncMedia, validateAccount } from '@/lib/ig/maintenance';
 import { prune, readRetention, RetentionConfigError } from './retention';
 import { logger } from '@/lib/logger';
 
@@ -41,6 +42,7 @@ async function reconcilePending() {
 async function main() {
   if (!['live','demo'].includes(process.env.MANOCHAT_MODE ?? '')) throw new Error('Modo inválido');
   const policy = readRetention(process.env);
+  tokenRefreshEnabled();
   logger.info({ retention: policy }, 'Prazos de retenção em dias, null indica limpeza desativada');
   const boss = await getBoss();
   await boss.work(QUEUE_PROCESS_EVENT, { batchSize: 4 }, async jobs => {
@@ -64,7 +66,14 @@ async function main() {
   void clean();
   setInterval(clean, 86400000);
   if (process.env.MANOCHAT_MODE === 'live') {
-    const refresh = () => syncMedia().catch(() => logger.warn('Confira as permissões de mídia e o token no Instagram'));
+    const refresh = async () => {
+      try {
+        if (await renewTokenIfDue()) logger.info('Acesso ao Instagram renovado');
+      } catch {
+        logger.warn('Falha ao renovar o acesso ao Instagram. Confira o token em Configurações.');
+      }
+      await syncMedia().catch(() => logger.warn('Confira as permissões de mídia e o token no Instagram'));
+    };
     const validate = () => validateAccount().catch(() => logger.warn('Confira a conexão com o Instagram'));
     void refresh();
     setInterval(refresh, 6 * 3600000);
@@ -76,7 +85,7 @@ async function main() {
 }
 
 main().catch(err => {
-  if (err instanceof RetentionConfigError) logger.fatal(err.message);
+  if (err instanceof RetentionConfigError || err instanceof RefreshConfigError) logger.fatal(err.message);
   else logger.fatal({ err }, 'worker crashed');
   process.exit(1);
 });
