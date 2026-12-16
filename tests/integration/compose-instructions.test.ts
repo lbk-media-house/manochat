@@ -11,7 +11,7 @@ it('isola o arquivo opcional de instruções e preserva linhas parecidas com con
   ], {
     cwd: dir, encoding: 'utf8',
     env: {
-      PATH: process.env.PATH, HOME: process.env.HOME, MANOCHAT_MODE: mode,
+      PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: 'test', MANOCHAT_MODE: mode,
       MASTER_KEY: 'synthetic', DB_PASSWORD: 'synthetic', NEXTAUTH_SECRET: 'synthetic',
       NEXTAUTH_URL: 'https://example.invalid', IG_WEBHOOK_VERIFY_TOKEN: 'synthetic'
     }
