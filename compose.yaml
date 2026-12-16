@@ -72,6 +72,9 @@ services:
 
   worker:
     <<: *app
+    env_file:
+      - path: ./.env.${MANOCHAT_MODE:?Selecione demo ou live}.ia
+        required: false
     build: .
     depends_on:
       setup:

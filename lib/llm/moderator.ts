@@ -30,14 +30,12 @@ export function buildModeratorUserMessage({ text, caption, mediaType, isReply }:
 }
 
 export function parseModerationVerdict(raw: string | null): ModerationVerdict {
-  if (!raw) return 'manter';
-  const t = raw.toLowerCase().replace(/[^a-z]/g, '');
-  return t === 'ocultar' ? 'ocultar' : 'manter';
+  return /^(?:ocultar|\*\*ocultar\*\*)[.!]?$/i.test(raw?.trim() ?? '') ? 'ocultar' : 'manter';
 }
 
 export async function moderateComment(input: ModerationInput): Promise<ModerationVerdict> {
   const raw = await ask({
-    system: MODERATOR_SYSTEM_PROMPT,
+    system: process.env.LLM_MODERATION_PROMPT || MODERATOR_SYSTEM_PROMPT,
     user: buildModeratorUserMessage(input),
     maxTokens: 8
   });

@@ -4,7 +4,7 @@ Use a demonstração para conhecer o fluxo. Para instalar com uma conta real, le
 
 ## 1. Prepare o computador
 
-Use Linux, macOS ou WSL 2. Instale [Docker com o plugin Compose](https://docs.docker.com/compose/install/), Git, Bash, curl e OpenSSL. Inicie o Docker. Confira no mesmo terminal em que vai instalar.
+Use Linux, macOS ou WSL 2. Instale [Docker com o plugin Compose](https://docs.docker.com/compose/install/), Git, Bash, curl e OpenSSL. O arquivo opcional de instruções requer [Compose 2.24.0 ou superior](https://docs.docker.com/compose/how-tos/environment-variables/set-environment-variables/), mesmo quando você deixa as instruções padrão. Inicie o Docker. Confira no mesmo terminal em que vai instalar.
 
 ```bash
 git --version

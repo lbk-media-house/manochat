@@ -29,14 +29,12 @@ export function buildUserPrompt({ text, keyword, channel }: ClassifyParams): str
 }
 
 export function parseVerdict(raw: string | null): IntentVerdict {
-  if (!raw) return 'conversa';
-  const t = raw.toLowerCase().replace(/[^a-z]/g, '');
-  return t === 'pedido' ? 'pedido' : 'conversa';
+  return /^(?:pedido|\*\*pedido\*\*)[.!]?$/i.test(raw?.trim() ?? '') ? 'pedido' : 'conversa';
 }
 
 export async function classifyIntent(params: ClassifyParams): Promise<IntentVerdict> {
   const raw = await ask({
-    system: CLASSIFIER_SYSTEM_PROMPT,
+    system: process.env.LLM_INTENT_PROMPT || CLASSIFIER_SYSTEM_PROMPT,
     user: buildUserPrompt(params),
     maxTokens: 8
   });
