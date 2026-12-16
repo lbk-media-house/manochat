@@ -12,7 +12,9 @@ export class MetaError extends Error {
 
 async function callGraph(path: string, init: RequestInit, accessToken: string): Promise<any> {
   if (process.env.MANOCHAT_MODE === 'demo') return { id: crypto.randomUUID() };
-  if (process.env.MANOCHAT_MODE !== 'live') throw new Error('Modo de operação inválido');
+  if (process.env.MANOCHAT_MODE !== 'live' && !(process.env.MANOCHAT_MODE === 'test' && path === '/me/messages')) {
+    throw new Error('Operação desativada neste modo');
+  }
   const url = `${BASE}${path}`;
   const res = await fetch(url, {
     ...init, redirect: 'error', signal: AbortSignal.timeout(10000),

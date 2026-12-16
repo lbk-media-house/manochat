@@ -1,3 +1,4 @@
+import { connectedMode } from '@/lib/test-visitors';
 import { z } from 'zod';
 
 const owner = z.object({user_id: z.string().regex(/^\d+$/), username: z.string().min(1).max(64)});
@@ -5,7 +6,7 @@ export const GRAPH_BASE = 'https://graph.instagram.com/v27.0';
 const base = GRAPH_BASE + '/';
 
 export async function graphRequest(path: string, token: string, method: 'GET' | 'POST' = 'GET') {
-  if (process.env.MANOCHAT_MODE !== 'live') throw new Error('Conexão desativada');
+  if (!connectedMode()) throw new Error('Conexão desativada');
   const url = new URL(path, base);
   if (url.origin !== new URL(base).origin || url.username || url.password) throw new Error('Origem de mídia inválida');
   url.searchParams.delete('access_token');
@@ -24,9 +25,10 @@ export async function identify(token: string, expected?: string) {
   return account;
 }
 
-export async function subscribeAccount(id: string, token: string) {
+export async function subscribeAccount(id: string, token: string, comments = process.env.MANOCHAT_MODE !== 'test') {
   if (!/^\d+$/.test(id)) throw new Error('Conta inválida');
-  const result = await graphRequest(id + '/subscribed_apps?subscribed_fields=comments,messages', token, 'POST');
+  const fields = comments ? 'comments,messages' : 'messages';
+  const result = await graphRequest(id + '/subscribed_apps?subscribed_fields=' + fields, token, 'POST');
   z.object({ success: z.literal(true) }).parse(result);
 }
 

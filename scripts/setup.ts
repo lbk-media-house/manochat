@@ -10,14 +10,14 @@ import {readRetention, RetentionConfigError} from '@/worker/retention';
 async function setup() {
   readRetention(process.env);
   tokenRefreshEnabled();
-  const mode = z.enum(['demo','live']).parse(process.env.MANOCHAT_MODE);
+  const mode = z.enum(['demo','live','test']).parse(process.env.MANOCHAT_MODE);
   const demo = mode === 'demo';
   const key = z.string().regex(/^[a-f0-9]{64}$/i).parse(process.env.MASTER_KEY);
   const verify = z.string().min(32).parse(process.env.IG_WEBHOOK_VERIFY_TOKEN);
   const appId = demo ? 'demo' : z.string().regex(/^\d+$/).parse(process.env.META_APP_ID);
   const rows = await db.select().from(accounts).limit(2);
   const current = rows[0];
-  if (rows.length > 1 || (current && (current.metaAppId !== appId || (current.igUserId === 'demo') !== demo))) {
+  if (rows.length > 1 || (current && (current.metaAppId !== appId || (current.testVisitorIds !== null) !== (mode === 'test') || (current.igUserId === 'demo') !== demo))) {
     throw new Error('Esta base já está associada a outra instalação.');
   }
   if (current) decrypt(current.igAccessToken);
@@ -37,7 +37,7 @@ async function setup() {
     if (!current && identity && token) {
       const [account] = await tx.insert(accounts).values({igUserId:identity.user_id,
         igUsername:identity.username, igAccessToken:encrypt(token), tokenExpiresAt:null,
-        metaAppId:appId, webhookVerifyToken:verify}).returning();
+        testVisitorIds:mode === 'test' ? [] : null, metaAppId:appId, webhookVerifyToken:verify}).returning();
       await tx.insert(settings).values({accountId:account.id});
       if (demo) await tx.insert(keywords).values({accountId:account.id, primaryTerm:'guia',
         dmMessage:'Seu guia de exemplo está em https://example.org/guia', fuzzyEnabled:false});

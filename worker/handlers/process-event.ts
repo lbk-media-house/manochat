@@ -1,5 +1,6 @@
-import { db, events as eventsTable, accounts as accountsTable, keywords as kwTable, dedupSends, settings as settingsTable, igMedia, moderatedMedia, moderationActions } from '@/lib/db';
+import { type Transaction, db, events as eventsTable, accounts as accountsTable, keywords as kwTable, dedupSends, settings as settingsTable, igMedia, moderatedMedia, moderationActions } from '@/lib/db';
 import { eq, and, gt, isNull, or, sql } from 'drizzle-orm';
+import { mayProcess } from '@/lib/test-visitors';
 import { matchKeyword } from '@/lib/matching/match';
 import { sendDmToCommenter, sendDmToUser, postCommentOnMedia, setCommentHidden, MetaError } from '@/lib/meta/client';
 import { decrypt } from '@/lib/crypto';
@@ -26,6 +27,12 @@ export async function processEvent(eventId: string): Promise<void> {
     await db.update(eventsTable).set({status: 'matched_failed', statusDetail: 'Conta desativada', processedAt: new Date()}).where(eq(eventsTable.id, eventId));
     return;
   }
+  const blocked = { status: 'test_blocked', forceRequested: null, processedAt: new Date() };
+  if (!mayProcess(acc, event)) {
+    await db.update(eventsTable).set(blocked).where(eq(eventsTable.id, eventId));
+    return;
+  }
+  const testing = acc.testVisitorIds !== null;
   if (event.fromIgUserId === acc.igUserId) {
     await db.update(eventsTable).set({ status: 'self_ignored', forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
     return;
@@ -36,7 +43,7 @@ export async function processEvent(eventId: string): Promise<void> {
     return;
   }
 
-  if (event.eventType === 'comment' && event.metaEventId && event.metaObjectId && !force) {
+  if (!testing && event.eventType === 'comment' && event.metaEventId && event.metaObjectId && !force) {
     const [moderated] = await db.select().from(moderatedMedia).where(and(
       eq(moderatedMedia.mediaId, event.metaObjectId),
       eq(moderatedMedia.enabled, true)
@@ -139,6 +146,8 @@ export async function processEvent(eventId: string): Promise<void> {
 
     if (decision.action === 'hold') {
       holdReason = decision.reason;
+    } else if (decision.action === 'gray' && testing) {
+      holdReason = 'ambiguo';
     } else if (decision.action === 'gray') {
       const verdict = await classifyIntent({
         text: event.rawText,
@@ -163,7 +172,7 @@ export async function processEvent(eventId: string): Promise<void> {
         matchedKeywordId: matched.id,
         forceRequested: null,
         processedAt: new Date()
-      }).where(eq(eventsTable.id, eventId));
+      }).where(and(eq(eventsTable.id, eventId), eq(eventsTable.status, 'pending')));
       return;
     }
 
@@ -198,30 +207,11 @@ export async function processEvent(eventId: string): Promise<void> {
   }
 
   const accessToken = decrypt(acc.igAccessToken);
+  const deliver = () => event.eventType === 'comment' && event.metaEventId
+    ? sendDmToCommenter(event.metaEventId, matched.dmMessage, accessToken)
+    : sendDmToUser(event.fromIgUserId, matched.dmMessage, accessToken);
 
-  let dmRes: { messageId: string };
-  try {
-    if (event.eventType === 'comment' && event.metaEventId) {
-      dmRes = await sendDmToCommenter(event.metaEventId, matched.dmMessage, accessToken);
-    } else {
-      dmRes = await sendDmToUser(event.fromIgUserId, matched.dmMessage, accessToken);
-    }
-  } catch (err) {
-    if (err instanceof MetaError && err.isRateLimit()) {
-      await db.update(eventsTable).set({ status: 'rate_limited', statusDetail: err.message, matchedKeywordId: matched.id, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
-      throw err;
-    }
-    if (err instanceof MetaError && err.isTokenInvalid()) {
-      await db.update(eventsTable).set({ status: 'matched_failed', statusDetail: 'token invalid', matchedKeywordId: matched.id, forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
-      logger.error({ accountId: acc.id }, 'IG token invalid');
-      return;
-    }
-    const msg = 'Falha ao enviar a mensagem';
-    await db.update(eventsTable).set({ status: 'matched_failed', statusDetail: msg, matchedKeywordId: matched.id, forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
-    return;
-  }
-
-  await db.transaction(async tx => {
+  async function recordSend(tx: Transaction, messageId: string) {
     if (force) {
       await tx.insert(dedupSends).values(dedupKey).onConflictDoUpdate({
         target: [dedupSends.accountId, dedupSends.fromIgUserId, dedupSends.metaObjectId, dedupSends.keywordId],
@@ -237,13 +227,47 @@ export async function processEvent(eventId: string): Promise<void> {
       matchedKeywordId: matched.id,
       forceRequested: null,
       dmSentAt: new Date(),
-      metaDmMessageId: dmRes.messageId,
+      metaDmMessageId: messageId,
       processedAt: new Date()
     }).where(eq(eventsTable.id, eventId));
-  });
+  }
+
+  let dmRes: { messageId: string };
+  try {
+    if (testing) {
+      // Uma edição da lista espera o envio em curso. Depois de salva, invalida toda a fila anterior.
+      await db.transaction(async tx => {
+        const [current] = await tx.select().from(accountsTable).where(eq(accountsTable.id, event.accountId)).for('share');
+        const [pending] = await tx.select().from(eventsTable).where(eq(eventsTable.id, eventId)).for('update');
+        if (pending?.status !== 'pending') return;
+        if (!current?.isActive || current.igAccessToken !== acc.igAccessToken || !mayProcess(current, pending)) {
+          await tx.update(eventsTable).set(blocked).where(eq(eventsTable.id, eventId));
+          return;
+        }
+        await recordSend(tx, (await deliver()).messageId);
+      });
+      return;
+    }
+    dmRes = await deliver();
+  } catch (err) {
+    if (err instanceof MetaError && err.isRateLimit()) {
+      await db.update(eventsTable).set({ status: 'rate_limited', statusDetail: err.message, matchedKeywordId: matched.id, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
+      throw err;
+    }
+    if (err instanceof MetaError && err.isTokenInvalid()) {
+      await db.update(eventsTable).set({ status: 'matched_failed', statusDetail: 'token invalid', matchedKeywordId: matched.id, forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
+      logger.error({ accountId: acc.id }, 'IG token invalid');
+      return;
+    }
+    const msg = 'Falha ao enviar a mensagem';
+    await db.update(eventsTable).set({ status: 'matched_failed', statusDetail: msg, matchedKeywordId: matched.id, forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
+    return;
+  }
+
+  await db.transaction(tx => recordSend(tx, dmRes.messageId));
 
   const publicText = matched.replyText || setting?.defaultReplyText;
-  if (publicText && event.eventType === 'comment' && event.metaObjectId) {
+  if (!testing && publicText && event.eventType === 'comment' && event.metaObjectId) {
     try {
       await postCommentOnMedia(event.metaObjectId, publicText, accessToken);
       await db.update(eventsTable).set({ replySentAt: new Date() }).where(eq(eventsTable.id, eventId));

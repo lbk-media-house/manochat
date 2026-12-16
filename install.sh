@@ -8,7 +8,7 @@ done
 docker compose version >/dev/null
 docker info >/dev/null 2>&1 || { echo 'Inicie o Docker e confira o acesso.'; exit 1; }
 mode=${1:-demo}
-[[ "$mode" == demo || "$mode" == live ]] || { echo 'Uso: bash install.sh [demo|live]'; exit 1; }
+[[ "$mode" == demo || "$mode" == live || "$mode" == test ]] || { echo 'Uso: bash install.sh [demo|live|test]'; exit 1; }
 file=".env.$mode"
 unset COMPOSE_PROJECT_NAME COMPOSE_FILE MANOCHAT_MODE PORT NEXTAUTH_URL ADMIN_EMAIL ADMIN_PASSWORD
 unset IG_WEBHOOK_VERIFY_TOKEN DB_PASSWORD MASTER_KEY NEXTAUTH_SECRET META_APP_ID META_APP_SECRET
@@ -18,13 +18,14 @@ read_private() {
   local value
   read -rsp "$1 " value
   echo >&2
-  [[ -n "$value" && "$value" != *"'"* && "$value" != *'\'* ]] || { echo 'Valor vazio ou com aspas simples ou barra invertida.' >&2; return 1; }
+  [[ -n "$value" && "$value" != *"'"* && "$value" != *\\* ]] || { echo 'Valor vazio ou com aspas simples ou barra invertida.' >&2; return 1; }
   printf -v "$2" '%s' "$value"
 }
 if [[ -L "$file" ]]; then echo "Use um arquivo local para a configuração."; exit 1; fi
 if [[ ! -e "$file" ]]; then
   read -rp 'E-mail do administrador: ' email
   [[ "$email" =~ ^[a-zA-Z0-9._+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$ ]] || { echo 'E-mail inválido.'; exit 1; }
+  password='' confirmation=''
   read_private 'Crie uma senha (mínimo 14 caracteres, máximo 72 bytes):' password
   read_private 'Repita a senha:' confirmation
   chars=${#password}
@@ -33,12 +34,14 @@ if [[ ! -e "$file" ]]; then
   url=http://localhost:3000
   port=3000
   verify=$(openssl rand -hex 32)
-  if [[ "$mode" == live ]]; then
+  if [[ "$mode" != demo ]]; then
     read -rp 'Origem pública HTTPS do painel, sem barra final: ' url
     [[ "$url" =~ ^https://[a-zA-Z0-9.-]+$ ]] || { echo 'Use uma origem HTTPS sem caminho.'; exit 1; }
     port=3001
+    if [[ "$mode" == test ]]; then port=3002; fi
     read -rp 'ID do aplicativo no painel da Meta: ' app
     [[ "$app" =~ ^[0-9]+$ ]] || exit 1
+    secret='' token=''
     read_private 'Segredo do app que assina os webhooks:' secret
     read_private 'Token da conta do Instagram:' token
     read_private 'Verificador do webhook que você guardou (mínimo 32 caracteres):' verify
@@ -50,8 +53,12 @@ if [[ ! -e "$file" ]]; then
     printf "ADMIN_EMAIL='%s'\nADMIN_PASSWORD='%s'\nIG_WEBHOOK_VERIFY_TOKEN='%s'\n" "$email" "$password" "$verify"
     printf 'DB_PASSWORD=%s\nMASTER_KEY=%s\nNEXTAUTH_SECRET=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" "$(openssl rand -hex 32)"
     printf 'MANOCHAT_RETENTION_EVENTS_DAYS=\nMANOCHAT_RETENTION_MODERATION_DAYS=\nMANOCHAT_RETENTION_DEDUP_DAYS=\nMANOCHAT_RETENTION_AUTH_DAYS=\n'
-    if [[ "$mode" == live ]]; then
-      printf 'MANOCHAT_TOKEN_REFRESH=auto\n'
+    if [[ "$mode" != demo ]]; then
+      if [[ "$mode" == test ]]; then
+        printf 'MANOCHAT_TOKEN_REFRESH=manual\n'
+      else
+        printf 'MANOCHAT_TOKEN_REFRESH=auto\n'
+      fi
       printf "META_APP_ID=%s\nMETA_APP_SECRET='%s'\nIG_ACCESS_TOKEN='%s'\n" "$app" "$secret" "$token"
     fi
   } > "$file"

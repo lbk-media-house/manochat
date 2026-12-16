@@ -10,6 +10,7 @@ export interface ParsedEvent {
   fromUsername: string | null;
   rawText: string | null;
   rawPayload: unknown;
+  isEcho?: boolean;
 }
 
 const fromSchema = z.object({
@@ -130,6 +131,7 @@ export function parseEvents(payload: unknown): ParsedEvent[] {
         out.push({
           accountIgUserId,
           eventType,
+          isEcho: m.message?.is_echo === true,
           metaEventId: m.message?.mid ?? null,
           metaObjectId: m.recipient?.id ?? null,
           fromIgUserId: m.sender.id,

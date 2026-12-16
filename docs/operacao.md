@@ -2,7 +2,7 @@
 
 ## O que guardar
 
-Proteja os arquivos `.env.demo`, `.env.live` e, se existir, `.env.live.ia` com acesso exclusivo à conta do serviço. Eles ficam fora do Git e da imagem. Restrinja também o acesso ao Docker e aos backups. Evite exportar variáveis com os mesmos nomes no shell ao executar o Compose.
+Proteja os arquivos `.env.demo`, `.env.test`, `.env.live` e, se existir, `.env.live.ia` com acesso exclusivo à conta do serviço. Eles ficam fora do Git e da imagem. Restrinja também o acesso ao Docker e aos backups. Evite exportar variáveis com os mesmos nomes no shell ao executar o Compose.
 
 | Variável | Função |
 | --- | --- |
@@ -21,6 +21,8 @@ Proteja os arquivos `.env.demo`, `.env.live` e, se existir, `.env.live.ia` com a
 ## Dados e retenção
 
 O PostgreSQL armazena o cadastro, o hash da senha, o token do Instagram e o segredo TOTP cifrados, os códigos de recuperação protegidos e o verificador do webhook. O verificador é consultado como texto. Os textos de mensagens, nomes de usuário, IDs, regras, legendas e decisões de moderação também ficam legíveis no banco. Use armazenamento e cópias cifrados.
+
+Em [homologação](testes.md), use `.env.test`, porta 3002 e `bash install.sh test` nos procedimentos de manutenção. A lista de visitantes e a permissão de DM também fazem parte do backup. Uma restauração pode repor autorizações antigas. Isole a saída e confira os acessos antes de reativar a integração.
 
 ### Escolha o que expira
 

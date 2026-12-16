@@ -32,6 +32,10 @@ const STATUS_BADGES: Record<string, { variant: 'secondary' | 'outline' | 'destru
 
 const STATUS_TABS = ['all', 'matched_sent', 'held', 'moderated', 'no_match', 'deduped', 'matched_failed', 'rate_limited', 'pending'];
 
+const TEST_LABELS: Record<string, string> = {
+  test_identified: 'Visitante identificado', test_received: 'Recebido sem envio', test_blocked: 'Envio bloqueado'
+};
+
 function buildHref(params: Record<string, string | number | undefined>): string {
   const sp = new URLSearchParams();
   Object.entries(params).forEach(([k, v]) => {
@@ -43,6 +47,8 @@ function buildHref(params: Record<string, string | number | undefined>): string 
 
 export default async function EventsPage({ searchParams: searchParamsPromise }: { searchParams: Promise<{ status?: string; page?: string; range?: string; q?: string; keyword?: string }> }) {
   const searchParams = await searchParamsPromise;
+  const testing = process.env.MANOCHAT_MODE === 'test';
+  const tabs = testing ? [...STATUS_TABS, ...Object.keys(TEST_LABELS)] : STATUS_TABS;
   const page = Math.max(1, parseInt(searchParams.page ?? '1') || 1);
   const pageSize = 50;
   const range = parseRange(searchParams.range);
@@ -98,7 +104,7 @@ export default async function EventsPage({ searchParams: searchParamsPromise }: 
       </Card>
 
       <div className="flex flex-wrap gap-1 text-sm">
-        {STATUS_TABS.map(s => {
+        {tabs.map(s => {
           const href = buildHref({ ...baseParams, status: s });
           const active = (searchParams.status ?? 'all') === s;
           return (
@@ -111,7 +117,7 @@ export default async function EventsPage({ searchParams: searchParamsPromise }: 
                   ? 'bg-secondary text-secondary-foreground'
                   : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
               )}
-            >{s}</a>
+            >{TEST_LABELS[s] ?? s}</a>
           );
         })}
       </div>
@@ -147,7 +153,7 @@ export default async function EventsPage({ searchParams: searchParamsPromise }: 
                   <TableCell className="text-muted-foreground">
                     {decisionReasonLabel(r.decisionReason)}
                   </TableCell>
-                  <TableCell><Badge variant={badge.variant} className={badge.className}>{r.status}</Badge></TableCell>
+                  <TableCell><Badge variant={badge.variant} className={badge.className}>{TEST_LABELS[r.status] ?? r.status}</Badge></TableCell>
                   <TableCell className="text-right">
                     {r.status === 'held' && (
                       <form action={releaseEvent.bind(null, r.id)}>
