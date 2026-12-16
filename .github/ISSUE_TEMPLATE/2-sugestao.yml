@@ -1,0 +1,26 @@
+name: Sugerir uma melhoria
+description: Descreva um problema de uso e o resultado que gostaria de obter.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Procure sugestões semelhantes antes de abrir outra. Use exemplos fictícios. Para falhas de segurança, use o [canal privado](https://github.com/lbk-media-house/manochat/security/advisories/new).
+  - type: textarea
+    id: problema
+    attributes:
+      label: O que você precisa fazer hoje?
+      description: Conte em que parte do trabalho você encontra dificuldade.
+    validations:
+      required: true
+  - type: textarea
+    id: resultado
+    attributes:
+      label: Como saberíamos que a mudança resolveu o problema?
+      description: Dê um exemplo de uso e descreva o resultado esperado.
+    validations:
+      required: true
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Que alternativas você já tentou?

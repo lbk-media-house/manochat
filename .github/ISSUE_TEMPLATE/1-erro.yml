@@ -1,0 +1,41 @@
+name: Relatar um erro
+description: Conte o que aconteceu e como reproduzir o problema.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Esta conversa é pública. Use dados inventados. Não anexe logs completos, arquivos de configuração, capturas do painel ou mensagens reais.
+        Para falhas de segurança, use o [canal privado](https://github.com/lbk-media-house/manochat/security/advisories/new).
+  - type: input
+    id: versao
+    attributes:
+      label: Qual versão ou commit você usou?
+      description: Se instalou com Git, rode `git rev-parse --short HEAD` na pasta do projeto.
+    validations:
+      required: true
+  - type: dropdown
+    id: ambiente
+    attributes:
+      label: Em que ambiente ocorreu?
+      options:
+        - Demonstração
+        - Conta conectada
+        - Desenvolvimento ou testes
+        - Durante a instalação
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Como podemos reproduzir?
+      description: Inclua o sistema operacional, a versão do Docker e os passos com uma regra fictícia.
+    validations:
+      required: true
+  - type: textarea
+    id: resultado
+    attributes:
+      label: O que você esperava e o que aconteceu?
+      description: Se houve erro, informe apenas o código e uma descrição sem dados pessoais.
+    validations:
+      required: true
