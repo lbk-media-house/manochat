@@ -1,0 +1,74 @@
+name: Verificar instalação limpa da v0.1.0
+on:
+  push:
+    branches: ['qa/instalacao-v0.1.0-4abad0d']
+permissions:
+  contents: read
+jobs:
+  demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Baixar a versão candidata pelo README
+        run: |
+          git clone https://github.com/lbk-media-house/manochat.git
+          cd manochat
+          test "$(git rev-parse HEAD)" = '4abad0d9f13424f7f36addea065201f027c09644'
+          docker compose version
+      - name: Instalar a demonstração sem credenciais externas
+        working-directory: manochat
+        run: |
+          set -euo pipefail
+          umask 077
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          printf '%s\n' "$password" > "$RUNNER_TEMP/demo-password"
+          printf '%s\n' 'demo@example.invalid' "$password" "$password" | bash install.sh
+          test "$(stat -c %a .env.demo)" = 600
+          ! grep -Eq '^(ADMIN_PASSWORD|IG_ACCESS_TOKEN)=' .env.demo
+          curl -fsS http://localhost:3000/api/health | jq -e '.ok and .version == "0.1.0"'
+      - name: Entrar no painel e simular o comentário guia
+        working-directory: manochat
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import http.cookiejar, json, os, pathlib, re, urllib.parse, urllib.request
+          host='http://localhost:3000'
+          client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+          def read(path, data=None):
+              body=urllib.parse.urlencode(data).encode() if data else None
+              return client.open(urllib.request.Request(host+path, data=body, headers={'Origin':host}), timeout=15).read().decode()
+          csrf=json.loads(read('/api/auth/csrf'))['csrfToken']
+          password=(pathlib.Path(os.environ['RUNNER_TEMP'])/'demo-password').read_text().strip()
+          read('/api/auth/callback/credentials',dict(email='demo@example.invalid',password=password,csrfToken=csrf,json='true',callbackUrl=host+'/'))
+          assert json.loads(read('/api/auth/session'))['user']['email']=='demo@example.invalid'
+          page=read('/')
+          form=next(f for f in re.findall(r'<form\b.*?</form>',page,re.S) if 'Simular comentário' in f)
+          action=re.search(r'name="(\$ACTION_ID_[a-zA-Z0-9]+)"',form).group(1)
+          read('/',{action:'','text':'guia'})
+          PY
+          for i in {1..30}; do
+            status=$(docker compose --env-file .env.demo exec -T db psql -U manochat -Atc "select status from events where raw_text='guia'")
+            if [ "$status" = matched_sent ]; then exit 0; fi
+            sleep 2
+          done
+          echo "Estado inesperado na demonstração: $status"
+          exit 1
+      - name: Guardar e restaurar em um banco vazio e repetir a instalação
+        working-directory: manochat
+        run: |
+          set -euo pipefail
+          umask 077
+          dc() { docker compose --env-file .env.demo "$@"; }
+          dc stop web worker
+          dc exec -T db pg_dump -U manochat -Fc manochat > "$RUNNER_TEMP/demo.dump"
+          dc exec -T db pg_restore --list < "$RUNNER_TEMP/demo.dump" >/dev/null
+          dc exec -T db createdb -U manochat recuperacao
+          dc exec -T db pg_restore -U manochat --exit-on-error --single-transaction --no-owner -d recuperacao < "$RUNNER_TEMP/demo.dump"
+          for base in recuperacao manochat; do
+            test "$(dc exec -T db psql -U manochat -d "$base" -Atc "select count(*) from events where status='matched_sent'")" = 1
+          done
+          bash install.sh </dev/null
+          curl -fsS http://localhost:3000/api/health | jq -e '.ok and .version == "0.1.0"'
+          test "$(dc exec -T db psql -U manochat -Atc 'select count(*) from users')" = 1
+          test "$(dc exec -T db psql -U manochat -Atc 'select count(*) from events')" = 1
