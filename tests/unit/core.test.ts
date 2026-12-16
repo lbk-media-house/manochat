@@ -45,7 +45,7 @@ describe('Dados sintéticos',()=>{
   it('dez palavras é o limite de comentário curto',()=>{
     expect(decide({...base,channel:'comment',coverage:0.1,tokenCount:10}).action).toBe('send');
   });
-  it.each(['', 'outro','pedido ou conversa','não ocultar','ocultar ou manter',null])('resposta ambígua %s',s=>{
+  it.each(['', 'outro','pedido ou conversa','não ocultar','ocultar ou manter','PEDIDO 0%','OCULTAR?','PE DI DO','O-C-U-L-T-A-R',null])('resposta ambígua %s',s=>{
     expect(parseModerationVerdict(s)).toBe('manter'); expect(parseVerdict(s)).toBe('conversa');
   });
   it('aceita somente decisões isoladas',()=>{

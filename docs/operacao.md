@@ -2,7 +2,7 @@
 
 ## O que guardar
 
-Proteja os arquivos `.env.demo` e `.env.live` com acesso exclusivo à conta do serviço. Eles ficam fora do Git e da imagem. Restrinja também o acesso ao Docker e aos backups. Evite exportar variáveis com os mesmos nomes no shell ao executar o Compose.
+Proteja os arquivos `.env.demo`, `.env.live` e, se existir, `.env.live.ia` com acesso exclusivo à conta do serviço. Eles ficam fora do Git e da imagem. Restrinja também o acesso ao Docker e aos backups. Evite exportar variáveis com os mesmos nomes no shell ao executar o Compose.
 
 | Variável | Função |
 | --- | --- |
@@ -59,7 +59,7 @@ Use uma origem HTTPS dedicada, controle acesso ao painel, monitore falhas e apli
 
 ## Backup, atualização e recuperação
 
-Guarde em local privado o commit instalado, o arquivo de configuração e uma cópia do banco. Execute na pasta do repositório com um diretório de backup externo protegido. O exemplo cria um arquivo novo na pasta acima do projeto. Transfira para armazenamento cifrado e teste a restauração.
+Guarde em local privado o commit instalado, os arquivos de configuração, incluindo `.env.live.ia` se existir, e uma cópia do banco. Execute na pasta do repositório com um diretório de backup externo protegido. O exemplo cria um arquivo novo na pasta acima do projeto. Transfira para armazenamento cifrado e teste a restauração.
 
 ```bash
 umask 077

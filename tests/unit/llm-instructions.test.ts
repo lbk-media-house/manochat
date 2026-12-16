@@ -72,7 +72,7 @@ describe('instruções da instalação', () => {
     expect(await classifyIntent(message)).toBe('conversa');
     expect(await moderateComment(comment)).toBe('manter');
     expect(request).toHaveBeenCalledTimes(2);
-    expect(logger.warn).toHaveBeenCalledWith(expect.any(String));
+    expect(vi.mocked(logger.warn).mock.calls).toEqual([['LLM falhou']]);
   });
 
   it('mantém a demonstração isolada com instruções personalizadas', async () => {

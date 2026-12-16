@@ -30,9 +30,7 @@ export function buildModeratorUserMessage({ text, caption, mediaType, isReply }:
 }
 
 export function parseModerationVerdict(raw: string | null): ModerationVerdict {
-  if (!raw) return 'manter';
-  const t = raw.toLowerCase().replace(/[^a-z]/g, '');
-  return t === 'ocultar' ? 'ocultar' : 'manter';
+  return /^(?:ocultar|\*\*ocultar\*\*)[.!]?$/i.test(raw?.trim() ?? '') ? 'ocultar' : 'manter';
 }
 
 export async function moderateComment(input: ModerationInput): Promise<ModerationVerdict> {
