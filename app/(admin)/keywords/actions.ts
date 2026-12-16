@@ -1,5 +1,6 @@
 'use server';
 import { db, keywords, accounts } from '@/lib/db';
+import { dmMessage, replyText, term } from '@/lib/api/keyword-input';
 import { intentModes } from '@/lib/intent/types';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
@@ -10,9 +11,14 @@ import { findMediaByUrl } from '@/lib/ig/find-media';
 
 const rule = z.object({
   intentMode: z.enum(intentModes).nullable(),
-  primaryTerm:z.string().trim().min(1).max(120),
-  variations:z.array(z.string().min(1).max(120)).max(100), dmMessage:z.string().trim().min(1).max(1000),
-  replyText:z.string().max(1000).nullable(), isActive:z.boolean(), fuzzyEnabled:z.boolean(), mediaId:z.string().max(128).nullable()}).strict();
+  primaryTerm: term,
+  variations: z.array(term).max(100),
+  dmMessage,
+  replyText,
+  isActive: z.boolean(),
+  fuzzyEnabled: z.boolean(),
+  mediaId: z.string().max(128).nullable()
+}).strict();
 async function requireAuth() {
   const s = await getServerSession(authOptions);
   if (!s?.user) throw new Error('unauthorized');

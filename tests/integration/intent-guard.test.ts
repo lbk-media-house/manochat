@@ -88,7 +88,9 @@ describe('guard de intenção no worker', () => {
     const primeiro = await inserirDm('gentez', 'mid_5');
     await processEvent(primeiro);
     const segundo = await inserirDm('gentez', 'mid_6');
-    await processEvent(segundo, { force: true });
+    await processEvent(segundo);
+    await releaseEvent(segundo);
+    await processEvent(segundo);
     const [ev] = await db.select().from(events).where(eq(events.id, segundo));
     expect(ev.status).toBe('matched_sent');
   });
@@ -178,7 +180,8 @@ describe('liberação manual de evento segurado', () => {
     await expect(releaseEvent(id)).rejects.toThrow('evento não está segurado');
     expect(bossSend).toHaveBeenCalledTimes(1);
 
-    await processEvent(id, { force: true });
+    expect(bossSend).toHaveBeenCalledWith('process-event', { eventId: id });
+    await processEvent(id);
     await processEvent(id);
 
     expect(vi.mocked(sendDmToUser)).toHaveBeenCalledTimes(1);

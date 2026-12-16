@@ -26,7 +26,7 @@ describe('Dados sintéticos',()=>{
   it('desliga a aproximação',()=>expect(matchKeyword('cadernos',[{...kw,fuzzyEnabled:false}])).toBeNull());
   it('não aceita lista vazia',()=>expect(matchKeyword('guia',[])).toBeNull());
   const base: IntentSignals = { channel: 'dm', kind: 'exact', distance: 0, matchedToken: 'guia', candidate: 'guia',
-    coverage: 1, tokenCount: 1, wholeMessage: true, reviewPhrase: false,
+    coverage: 1, tokenCount: 1, wholeMessage: true, symbolMismatch: false, reviewPhrase: false,
     alreadyReceivedThisLink: false, humanThreadActive: false };
   for (const channel of ['dm','comment','story_reply','mention'] as Channel[]) {
     it(channel+' só autoriza o termo isolado por padrão', () => {
@@ -54,6 +54,21 @@ describe('Dados sintéticos',()=>{
     expect(matchKeyword('colour?', [rule])?.wholeMessage).toBe(true);
     expect(matchKeyword('a cor', [rule])?.wholeMessage).toBe(false);
     expect(matchKeyword('cadern0', [kw])?.wholeMessage).toBe(false);
+  });
+  it('escolhe o termo mais específico, inclusive entre regras distintas', () => {
+    const broad = { ...kw, primaryTerm: 'guia', variations: [] };
+    const precise = { ...kw, id: 'outro', primaryTerm: 'gula', variations: ['guia premium'] };
+    for (const text of ['gula', 'guia premium', 'aquele guia premium', 'olha a gula']) {
+      expect(matchKeyword(text, [broad, precise])?.keyword).toBe(precise);
+    }
+    expect(matchKeyword('uma folha brancaazul', [kw])).toBeNull();
+    expect(matchKeyword('uma afolha branca', [kw])).toBeNull();
+  });
+  it('exige os mesmos símbolos para aceitar o termo inteiro', () => {
+    const tagged = { ...kw, id: 'outro', primaryTerm: 'guia 📒', variations: [] };
+    expect(matchKeyword('guia', [tagged])?.wholeMessage).toBe(false);
+    expect(matchKeyword('Guia 📒!', [kw, tagged])?.keyword).toBe(tagged);
+    expect(matchKeyword('Guia 📒!', [kw, tagged])?.wholeMessage).toBe(true);
   });
   it('compara sequências de palavras inteiras cadastradas pela conta', () => {
     const phrases = ['não quero', 'stop', 'déjà reçu', 'por favor, cancelar'];

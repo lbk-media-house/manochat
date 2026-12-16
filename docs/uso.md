@@ -18,11 +18,13 @@ Em **Configurações**, escolha **Quando enviar a DM** e salve. Cada palavra-cha
 | **Revisão manual** | Toda correspondência aguarda liberação em **Eventos**, inclusive o termo isolado. |
 | **Qualquer ocorrência** | Envia quando há correspondência, inclusive em críticas, recusas ou erros de digitação aceitos pela regra. Use com cuidado. Dispensa o filtro de conversa e a consulta de intenção. |
 
-A comparação ignora caixa, acentos latinos e pontuação. Uma variação pode ser uma frase. Se o termo for `agenda`, cadastre `quero a agenda` como variação para aceitar esse pedido sem IA. Evite cadastrar expressões de recusa como variações. Os modos **Somente o termo** e **Termo e pedidos por IA** retêm aproximações por distância de edição e pedidos já atendidos pela mesma regra. Em conversas humanas recentes, uma mensagem privada com contexto também fica para revisão.
+Nos comentários, as regras da publicação têm prioridade sobre as gerais. Dentro de cada grupo, o texto inteiro tem preferência. Depois vêm as palavras ou frases completas, a junção das palavras, o plural e a aproximação por distância de edição. Entre duas correspondências literais parciais, vence a mais longa. Em caso de empate, vale a regra mais antiga. Evite repetir variações em regras diferentes.
+
+A comparação ignora caixa, acentos latinos e pontuação. Se a única diferença for um símbolo, como em `agenda 👎` para o termo `agenda`, os dois primeiros modos aguardam revisão sem consultar a IA. Você pode cadastrar uma variação que inclua o símbolo desejado. Uma variação pode ser uma frase. Se o termo for `agenda`, cadastre `quero a agenda` como variação para aceitar esse pedido sem IA. Evite cadastrar expressões de recusa como variações. Os modos **Somente o termo** e **Termo e pedidos por IA** retêm aproximações por distância de edição e pedidos já atendidos pela mesma regra. Em conversas humanas recentes, uma mensagem privada com contexto também fica para revisão.
 
 **Expressões para revisão** vale para todas as regras da conta. Cadastre até 50 expressões, uma por linha, com no máximo 120 caracteres cada. Use expressões do seu público, como `não quero` ou `already received`. O sistema compara sequências contíguas de palavras inteiras, sem usar expressões regulares. Uma correspondência impede a DM automática mesmo em **Qualquer ocorrência**. A análise de intenção é dispensada. Essas expressões não alteram a moderação de comentários, que é independente.
 
-Em **Eventos**, confira o motivo antes de usar **Enviar mesmo assim**. A liberação manual autoriza o envio mesmo quando uma expressão reteve a mensagem. Verifique também o texto público configurado. O intervalo entre envios continua valendo.
+Em **Eventos**, confira o motivo antes de usar **Enviar mesmo assim**. A liberação manual autoriza o envio mesmo quando uma expressão reteve a mensagem. A autorização vale só para a regra original. Se ela tiver sido excluída, desativada ou deixar de corresponder, o evento termina em `no_match`. Verifique o texto atual da DM e o comentário público configurado. O intervalo entre envios continua valendo.
 
 ## Com uma conta conectada
 

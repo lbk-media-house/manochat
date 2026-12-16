@@ -23,6 +23,7 @@ const MODERADO = 'media_moderado';
 const LIVRE = 'media_livre';
 
 let accountId: string;
+let keywordId: string;
 
 beforeAll(async () => {
   process.env.MASTER_KEY = crypto.randomBytes(32).toString('hex');
@@ -36,10 +37,11 @@ beforeAll(async () => {
   }).returning();
   accountId = acc.id;
 
-  await db.insert(keywords).values({
+  const [keyword] = await db.insert(keywords).values({
     accountId, primaryTerm: 'cadernoazul', mediaId: null,
     dmMessage: 'LINK', isActive: true, fuzzyEnabled: false
-  });
+  }).returning();
+  keywordId = keyword.id;
   await db.insert(settings).values({ accountId, intentGuardEnabled: false });
   await db.insert(igMedia).values({
     id: MODERADO, accountId, permalink: 'https://www.instagram.com/reel/DemoPost101/',
@@ -253,7 +255,7 @@ describe('post com moderação ligada', () => {
     const [ev] = await db.insert(events).values({
       accountId, eventType: 'comment', status: 'pending',
       fromIgUserId: '55555', metaObjectId: MODERADO, metaEventId: 'c_forcado',
-      rawText: 'cadernoazul', rawPayload: {}, receivedAt: new Date(), forceRequested: true
+      rawText: 'cadernoazul', rawPayload: {}, receivedAt: new Date(), forceRequested: true, matchedKeywordId: keywordId
     }).returning();
     await processEvent(ev.id);
 

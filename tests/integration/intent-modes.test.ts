@@ -1,17 +1,19 @@
 import crypto from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, ne } from 'drizzle-orm';
 import { db, accounts, keywords, settings, events, dedupSends } from '@/lib/db';
 import { encrypt } from '@/lib/crypto';
 import { processEvent } from '@/worker/handlers/process-event';
 import { classifyIntent } from '@/lib/llm/classifier';
 import { postCommentOnMedia, sendDmToCommenter } from '@/lib/meta/client';
+import { releaseEvent } from '@/app/(admin)/events/actions';
 import { updateSettings } from '@/app/(admin)/settings/actions';
 import { updateKeyword } from '@/app/(admin)/keywords/actions';
 import { getServerSession } from 'next-auth';
 
 vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => ({ user: { email: 'admin@example.invalid' } })) }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('@/lib/queue/boss', () => ({ QUEUE_PROCESS_EVENT: 'test', getBoss: async () => ({ send: vi.fn() }) }));
 vi.mock('@/lib/llm/classifier', () => ({ classifyIntent: vi.fn() }));
 vi.mock('@/lib/meta/client', () => ({
   sendDmToCommenter: vi.fn(async () => ({ messageId: 'synthetic' })),
@@ -42,6 +44,7 @@ beforeEach(async () => {
   await db.delete(events);
   await db.delete(dedupSends);
   await db.delete(settings);
+  await db.delete(keywords).where(ne(keywords.id, ruleId));
   await db.insert(settings).values({ accountId });
   await db.update(keywords).set({ intentMode: null }).where(eq(keywords.id, ruleId));
 });
@@ -62,6 +65,45 @@ describe('intenção por conta e regra', () => {
     expect(sendDmToCommenter).not.toHaveBeenCalled();
     expect(postCommentOnMedia).not.toHaveBeenCalled();
     expect(await db.select().from(dedupSends)).toHaveLength(0);
+  });
+
+  it.each(['exact', 'ai'])('retém símbolos extras em %s sem autorizar a IA', async intentMode => {
+    await updateSettings(accountId, { ...prefs, intentMode });
+    for (const text of ['Guia 👎', '🚫 Guia', 'Guide 💬']) expect((await comment(text)).status).toBe('held');
+    expect(classifyIntent).not.toHaveBeenCalled();
+    expect(sendDmToCommenter).not.toHaveBeenCalled();
+    expect(postCommentOnMedia).not.toHaveBeenCalled();
+  });
+
+  it('uma regra ampla não captura a mensagem de uma regra mais específica', async () => {
+    await updateKeyword(ruleId, { ...rule, intentMode: 'any' });
+    const [specific] = await db.insert(keywords).values({
+      ...rule, accountId, primaryTerm: 'guia premium', variations: ['gula'], intentMode: 'review'
+    }).returning();
+    for (const text of ['guia premium', 'o guia premium', 'gula']) {
+      expect(await comment(text)).toMatchObject({ status: 'held', matchedKeywordId: specific.id });
+    }
+    expect(sendDmToCommenter).not.toHaveBeenCalled();
+  });
+
+  it.each(['desativada', 'excluída', 'movida', 'renomeada'])('não substitui a regra %s ao liberar um evento', async change => {
+    await updateKeyword(ruleId, { ...rule, intentMode: 'any' });
+    const [specific] = await db.insert(keywords).values({
+      ...rule, accountId, primaryTerm: 'guia', mediaId: 'test', intentMode: 'review'
+    }).returning();
+    const event = await comment('guia hoje');
+    expect(event).toMatchObject({ status: 'held', matchedKeywordId: specific.id });
+    await releaseEvent(event.id);
+    const original = eq(keywords.id, specific.id);
+    if (change === 'excluída') await db.delete(keywords).where(original);
+    if (change === 'desativada') await db.update(keywords).set({ isActive: false }).where(original);
+    if (change === 'movida') await db.update(keywords).set({ mediaId: 'other' }).where(original);
+    if (change === 'renomeada') await db.update(keywords).set({ primaryTerm: 'outro', variations: [] }).where(original);
+    await processEvent(event.id);
+    const [row] = await db.select().from(events).where(eq(events.id, event.id));
+    expect(row).toMatchObject({ status: 'no_match', forceRequested: null });
+    expect(sendDmToCommenter).not.toHaveBeenCalled();
+    expect(postCommentOnMedia).not.toHaveBeenCalled();
   });
 
   it('aceita termos e variações inteiras, inclusive frases, sem IA', async () => {

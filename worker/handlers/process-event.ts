@@ -1,7 +1,6 @@
 import { db, events as eventsTable, accounts as accountsTable, keywords as kwTable, dedupSends, settings as settingsTable, igMedia, moderatedMedia, moderationActions } from '@/lib/db';
 import { eq, and, gt, isNull, or, sql } from 'drizzle-orm';
 import { matchKeyword } from '@/lib/matching/match';
-import { normalize } from '@/lib/matching/normalize';
 import { sendDmToCommenter, sendDmToUser, postCommentOnMedia, setCommentHidden, MetaError } from '@/lib/meta/client';
 import { decrypt } from '@/lib/crypto';
 import { logger } from '@/lib/logger';
@@ -10,15 +9,15 @@ import { accountIntentMode, decide, matchesReviewPhrase } from '@/lib/intent/gat
 import { classifyIntent } from '@/lib/llm/classifier';
 import { moderateComment } from '@/lib/llm/moderator';
 
-export async function processEvent(eventId: string, opts: { force?: boolean } = {}): Promise<void> {
+export async function processEvent(eventId: string): Promise<void> {
   let decisionReasonForSend = 'intencao_clara';
 
   const [event] = await db.select().from(eventsTable).where(eq(eventsTable.id, eventId)).limit(1);
   if (!event) { logger.warn({ eventId }, 'event not found'); return; }
   if (event.status !== 'pending') { logger.info({ eventId, status: event.status }, 'event already processed'); return; }
 
-  const force = Boolean(opts.force || event.forceRequested);
-  if (force) logger.info({ eventId, fromPayload: Boolean(opts.force), fromRow: Boolean(event.forceRequested) }, 'processando evento liberado manualmente');
+  const force = event.forceRequested === true;
+  if (force) logger.info({ eventId }, 'processando evento liberado manualmente');
 
   const [acc] = await db.select().from(accountsTable).where(eq(accountsTable.id, event.accountId)).limit(1);
   if (!acc) throw new Error(`account ${event.accountId} not found`);
@@ -109,8 +108,11 @@ export async function processEvent(eventId: string, opts: { force?: boolean } = 
   const rules = await db.select().from(kwTable).where(and(
     eq(kwTable.accountId, event.accountId), eq(kwTable.isActive, true),
     or(isNull(kwTable.mediaId), mediaId ? eq(kwTable.mediaId, mediaId) : undefined)
-  )).orderBy(sql`(${kwTable.mediaId} is null)`, kwTable.createdAt, kwTable.id);
-  const match = matchKeyword(event.rawText, rules);
+  )).orderBy(kwTable.createdAt, kwTable.id);
+  // A liberação nunca autoriza a resposta de outra regra, mesmo se a original foi excluída.
+  const eligible = force ? rules.filter(rule => rule.id === event.matchedKeywordId) : rules;
+  const specific = mediaId ? matchKeyword(event.rawText, eligible.filter(rule => rule.mediaId === mediaId)) : null;
+  const match = specific ?? matchKeyword(event.rawText, eligible.filter(rule => rule.mediaId === null));
   if (!match) {
     await db.update(eventsTable).set({ status: 'no_match', forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
     return;
@@ -140,7 +142,7 @@ export async function processEvent(eventId: string, opts: { force?: boolean } = 
     } else if (decision.action === 'gray') {
       const verdict = await classifyIntent({
         text: event.rawText,
-        keyword: [matched.primaryTerm, ...matched.variations].find(term => normalize(term) === match.candidate) ?? match.candidate,
+        keyword: match.term,
         channel: signals.channel
       });
       if (verdict === 'pedido') {

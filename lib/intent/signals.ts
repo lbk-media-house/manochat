@@ -66,6 +66,7 @@ export async function buildSignals<K extends MatchableKeyword>(params: BuildSign
     coverage: match.coverage,
     tokenCount: match.tokenCount,
     wholeMessage: match.wholeMessage,
+    symbolMismatch: match.symbolMismatch,
     reviewPhrase: params.reviewPhrase,
     alreadyReceivedThisLink,
     humanThreadActive

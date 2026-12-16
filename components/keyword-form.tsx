@@ -77,7 +77,7 @@ export function KeywordForm({ initial, onSubmit, onResolveMedia }: Props) {
       <form onSubmit={submit} className="space-y-5">
         <div className="space-y-1.5">
           <Label htmlFor="kw-primary">Palavra principal</Label>
-          <Input id="kw-primary" value={primary} onChange={e=>setPrimary(e.target.value)} required placeholder="preço" />
+          <Input id="kw-primary" maxLength={200} value={primary} onChange={e=>setPrimary(e.target.value)} required placeholder="preço" />
         </div>
 
         <div className="space-y-1.5">
@@ -112,13 +112,13 @@ export function KeywordForm({ initial, onSubmit, onResolveMedia }: Props) {
         <div className="space-y-1.5">
           <Label htmlFor="kw-variation">Variações / sinônimos</Label>
           <div className="flex gap-2">
-            <Input id="kw-variation" value={varInput} onChange={e=>setVarInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addVar();}}} className="flex-1" placeholder="Uma por vez" />
+            <Input id="kw-variation" maxLength={200} value={varInput} onChange={e=>setVarInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addVar();}}} className="flex-1" placeholder="Uma por vez" />
             <Button type="button" variant="outline" size="icon" aria-label="Adicionar variação" onClick={addVar}>+</Button>
           </div>
           <div className="flex flex-wrap gap-2">
             {variations.map(v => (
-              <Badge key={v} variant="secondary" className="gap-1">
-                {v}
+              <Badge key={v} variant="secondary" className="h-auto max-w-full gap-1 whitespace-normal">
+                <span className="min-w-0 [overflow-wrap:anywhere]">{v}</span>
                 <button type="button" aria-label={`Remover ${v}`} onClick={()=>setVariations(variations.filter(x=>x!==v))} className="text-muted-foreground hover:text-destructive">×</button>
               </Badge>
             ))}
@@ -126,11 +126,11 @@ export function KeywordForm({ initial, onSubmit, onResolveMedia }: Props) {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="kw-dm">Mensagem DM</Label>
-          <Textarea id="kw-dm" value={dm} onChange={e=>setDm(e.target.value)} required rows={3} placeholder="Texto da resposta" />
+          <Textarea id="kw-dm" maxLength={4000} value={dm} onChange={e=>setDm(e.target.value)} required rows={3} placeholder="Texto da resposta" />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="kw-reply">Resposta pública (opcional)</Label>
-          <Textarea id="kw-reply" value={reply} onChange={e=>setReply(e.target.value)} rows={2} placeholder="Texto do comentário" />
+          <Textarea id="kw-reply" maxLength={2000} value={reply} onChange={e=>setReply(e.target.value)} rows={2} placeholder="Texto do comentário" />
         </div>
         <IntentModeField initial={initial?.intentMode ?? null} allowInherit />
         <div className="flex flex-wrap gap-4">

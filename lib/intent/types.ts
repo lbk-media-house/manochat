@@ -16,6 +16,7 @@ export interface IntentSignals {
   coverage: number;
   tokenCount: number;
   wholeMessage: boolean;
+  symbolMismatch: boolean;
   reviewPhrase: boolean;
   alreadyReceivedThisLink: boolean;
   humanThreadActive: boolean;

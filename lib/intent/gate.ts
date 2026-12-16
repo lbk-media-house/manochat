@@ -20,6 +20,7 @@ export function decide(signals: IntentSignals, mode: IntentMode = 'exact'): Inte
   if (signals.alreadyReceivedThisLink) return { action: 'hold', reason: 'ja_recebeu' };
   if (signals.kind === 'fuzzy') return { action: 'hold', reason: 'aproximada' };
   if (signals.wholeMessage) return { action: 'send', reason: 'intencao_clara' };
+  if (signals.symbolMismatch) return { action: 'hold', reason: 'ambiguo' };
   if (signals.humanThreadActive) return { action: 'hold', reason: 'conversa_ativa' };
   if (mode === 'ai') return { action: 'gray', reason: 'ambiguo' };
   return { action: 'hold', reason: 'ambiguo' };

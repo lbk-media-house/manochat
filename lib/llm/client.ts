@@ -43,10 +43,15 @@ export async function ask({ system, user, maxTokens }: AskParams): Promise<strin
       return null;
     }
 
-    const body = await res.json() as { choices?: { finish_reason?: string; message?: { content?: string } }[] };
-    const choice = body.choices?.[0];
-    if (choice?.finish_reason !== undefined && choice.finish_reason !== 'stop') return null;
-    const content = choice?.message?.content;
+    const body = await res.json() as {
+      error?: unknown;
+      choices?: { finish_reason?: unknown; message?: { content?: unknown; refusal?: unknown } }[];
+    };
+    if (body?.error != null || !Array.isArray(body?.choices) || body.choices.length !== 1) return null;
+    const [choice] = body.choices;
+    if (!choice?.message || choice.message.refusal != null) return null;
+    if (choice.finish_reason !== undefined && choice.finish_reason !== 'stop') return null;
+    const content = choice.message.content;
     return typeof content === 'string' ? content : null;
   } catch {
     logger.warn('LLM falhou');
