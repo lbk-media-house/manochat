@@ -15,7 +15,6 @@ vi.mock('@/lib/meta/client', () => ({
 vi.mock('@/lib/llm/moderator', () => ({ moderateComment: vi.fn(async () => 'manter') }));
 
 import { processEvent } from '@/worker/handlers/process-event';
-import { invalidateCache } from '@/worker/keyword-cache';
 import { setCommentHidden, sendDmToCommenter } from '@/lib/meta/client';
 import { moderateComment } from '@/lib/llm/moderator';
 
@@ -46,7 +45,6 @@ beforeAll(async () => {
     id: MODERADO, accountId, permalink: 'https://www.instagram.com/reel/DemoPost101/',
     shortcode: 'DemoPost101', mediaType: 'VIDEO', caption: 'Publicação de exemplo para testes locais'
   });
-  invalidateCache();
 });
 
 beforeEach(async () => {
@@ -57,7 +55,6 @@ beforeEach(async () => {
   vi.mocked(setCommentHidden).mockReset().mockResolvedValue(undefined);
   vi.mocked(sendDmToCommenter).mockClear();
   vi.mocked(moderateComment).mockReset().mockResolvedValue('manter');
-  invalidateCache();
 });
 
 async function comentario(mediaId: string, texto: string, commentId: string, fromUser = '11223344', rawPayload: unknown = {}) {

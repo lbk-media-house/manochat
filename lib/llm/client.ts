@@ -43,8 +43,10 @@ export async function ask({ system, user, maxTokens }: AskParams): Promise<strin
       return null;
     }
 
-    const body = await res.json() as { choices?: { message?: { content?: string } }[] };
-    const content = body.choices?.[0]?.message?.content;
+    const body = await res.json() as { choices?: { finish_reason?: string; message?: { content?: string } }[] };
+    const choice = body.choices?.[0];
+    if (choice?.finish_reason !== undefined && choice.finish_reason !== 'stop') return null;
+    const content = choice?.message?.content;
     return typeof content === 'string' ? content : null;
   } catch {
     logger.warn('LLM falhou');

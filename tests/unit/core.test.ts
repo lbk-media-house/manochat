@@ -1,8 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { encrypt, decrypt } from '@/lib/crypto';
 import { matchKeyword, type MatchKind } from '@/lib/matching/match';
-import { decide } from '@/lib/intent/gate';
-import { isCommonWord } from '@/lib/intent/lexicon';
+import { decide, matchesReviewPhrase, accountIntentMode } from '@/lib/intent/gate';
 import type { IntentSignals, Channel } from '@/lib/intent/types';
 import { parseVerdict, buildUserPrompt } from '@/lib/llm/classifier';
 import { parseModerationVerdict, buildModeratorUserMessage } from '@/lib/llm/moderator';
@@ -26,24 +25,47 @@ describe('Dados sintéticos',()=>{
   });
   it('desliga a aproximação',()=>expect(matchKeyword('cadernos',[{...kw,fuzzyEnabled:false}])).toBeNull());
   it('não aceita lista vazia',()=>expect(matchKeyword('guia',[])).toBeNull());
-  it.each(['gente','GENTE','palavra',''])('léxico %s',term=>expect(isCommonWord(term)).toBe(term.toLowerCase()==='gente'));
-  const base:IntentSignals={channel:'dm', kind:'exact', distance:0, matchedToken:'guia',candidate:'guia',coverage:1,tokenCount:1,
-    matchedTokenIsCommonWord:false,keywordIsCommonWord:false,alreadyReceivedThisLink:false,humanThreadActive:false};
-  for(const channel of ['dm','comment','story_reply','mention'] as Channel[]){
-    for(const kind of ['exact','concat','plural','fuzzy','phrase'] as MatchKind[]){
-      it(channel+' com '+kind+' respeita o pedido e a deduplicação',()=>{
-        const signal={...base,channel,kind};
-        expect(decide(signal).action).toBe('send');
-        expect(decide({...signal,alreadyReceivedThisLink:true}).action).toBe('hold');
-        expect(decide({...signal,coverage:0.3,tokenCount:11}).action).toBe('gray');
-        expect(decide({...signal,coverage:0.749,humanThreadActive:true}).action).toBe(channel==='comment'?'send':'hold');
-        expect(decide({...signal,coverage:0.75,humanThreadActive:true}).action).toBe('send');
-        expect(decide({...signal,matchedTokenIsCommonWord:true}).action).toBe(kind==='fuzzy'?'hold':'send');
-      });
-    }
+  const base: IntentSignals = { channel: 'dm', kind: 'exact', distance: 0, matchedToken: 'guia', candidate: 'guia',
+    coverage: 1, tokenCount: 1, wholeMessage: true, reviewPhrase: false,
+    alreadyReceivedThisLink: false, humanThreadActive: false };
+  for (const channel of ['dm','comment','story_reply','mention'] as Channel[]) {
+    it(channel+' só autoriza o termo isolado por padrão', () => {
+      const signal = { ...base, channel };
+      expect(decide(signal).action).toBe('send');
+      expect(decide({ ...signal, alreadyReceivedThisLink: true }).action).toBe('hold');
+      expect(decide(signal, 'review').action).toBe('hold');
+      for (const kind of ['exact','concat','plural','fuzzy','phrase'] as MatchKind[]) {
+        for (const tokenCount of [2, 10, 11]) {
+          const contextual = { ...signal, kind, wholeMessage: false, coverage: 0.99, tokenCount };
+          expect(decide(contextual).action).toBe('hold');
+          expect(decide(contextual, 'any').action).toBe('send');
+          expect(decide(contextual, 'ai').action).toBe(kind === 'fuzzy' ? 'hold' : 'gray');
+          expect(decide({ ...contextual, reviewPhrase: true }, 'any').action).toBe('hold');
+        }
+      }
+    });
   }
-  it('dez palavras é o limite de comentário curto',()=>{
-    expect(decide({...base,channel:'comment',coverage:0.1,tokenCount:10}).action).toBe('send');
+  it('mantém conversas humanas protegidas sem depender do idioma', () => {
+    expect(decide({ ...base, wholeMessage: false, humanThreadActive: true }, 'ai').reason).toBe('conversa_ativa');
+  });
+  it('reconhece uma variação inteira mesmo se contiver o termo principal', () => {
+    const rule = { ...kw, primaryTerm: 'cor', variations: ['quero a cor', 'colour'] };
+    expect(matchKeyword('Quero a COR!', [rule])?.wholeMessage).toBe(true);
+    expect(matchKeyword('colour?', [rule])?.wholeMessage).toBe(true);
+    expect(matchKeyword('a cor', [rule])?.wholeMessage).toBe(false);
+    expect(matchKeyword('cadern0', [kw])?.wholeMessage).toBe(false);
+  });
+  it('compara sequências de palavras inteiras cadastradas pela conta', () => {
+    const phrases = ['não quero', 'stop', 'déjà reçu', 'por favor, cancelar'];
+    for (const text of ['NÃO, quero', 'STOP!', 'déjà reçu merci', 'por favor cancelar']) expect(matchesReviewPhrase(text, phrases)).toBe(true);
+    for (const text of ['unstoppable', 'não sei se quero', 'stopper', 'quero']) expect(matchesReviewPhrase(text, phrases)).toBe(false);
+    expect(matchesReviewPhrase('stop', [])).toBe(false);
+  });
+  it('respeita a escolha anterior explícita ao migrar', () => {
+    expect(accountIntentMode()).toBe('exact');
+    expect(accountIntentMode({ intentMode: null, intentGuardEnabled: true })).toBe('exact');
+    expect(accountIntentMode({ intentMode: null, intentGuardEnabled: false })).toBe('any');
+    expect(accountIntentMode({ intentMode: 'review', intentGuardEnabled: false })).toBe('review');
   });
   it.each(['', 'outro','pedido ou conversa','não ocultar','ocultar ou manter','PEDIDO 0%','OCULTAR?','PE DI DO','O-C-U-L-T-A-R',null])('resposta ambígua %s',s=>{
     expect(parseModerationVerdict(s)).toBe('manter'); expect(parseVerdict(s)).toBe('conversa');

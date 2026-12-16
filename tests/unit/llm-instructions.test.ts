@@ -75,6 +75,14 @@ describe('instruções da instalação', () => {
     expect(vi.mocked(logger.warn).mock.calls).toEqual([['LLM falhou']]);
   });
 
+  it.each(['length','content_filter','tool_calls'])('recusa saídas interrompidas por %s', async finish_reason => {
+    for (const content of ['PEDIDO','OCULTAR']) {
+      request.mockResolvedValueOnce(Response.json({ choices: [{ finish_reason, message: { content } }] }));
+    }
+    expect(await classifyIntent(message)).toBe('conversa');
+    expect(await moderateComment(comment)).toBe('manter');
+  });
+
   it('mantém a demonstração isolada com instruções personalizadas', async () => {
     vi.stubEnv('MANOCHAT_MODE', 'demo');
     vi.stubEnv('LLM_INTENT_PROMPT', 'Regra de exemplo');

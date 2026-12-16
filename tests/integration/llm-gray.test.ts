@@ -15,7 +15,6 @@ vi.mock('@/lib/llm/classifier', () => ({ classifyIntent: vi.fn() }));
 
 import { classifyIntent } from '@/lib/llm/classifier';
 import { processEvent } from '@/worker/handlers/process-event';
-import { invalidateCache } from '@/worker/keyword-cache';
 
 const ACCOUNT_IG = '1000001';
 const USER_IG = '77665544';
@@ -33,8 +32,7 @@ beforeAll(async () => {
   await db.insert(keywords).values({
     accountId, primaryTerm: 'cadernoazul', dmMessage: 'https://example.org', isActive: true, fuzzyEnabled: true
   });
-  await db.insert(settings).values({ accountId });
-  invalidateCache();
+  await db.insert(settings).values({ accountId, intentMode: 'ai' });
 });
 
 beforeEach(async () => {

@@ -11,14 +11,15 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Checkbox } from '@/components/ui/checkbox';
+import { IntentModeField, ReviewPhrases } from '@/components/intent-settings';
+import { accountIntentMode } from '@/lib/intent/gate';
 import { redirect } from 'next/navigation';
 import { Label } from '@/components/ui/label';
 
 export const dynamic = 'force-dynamic';
 
-export default async function SettingsPage({searchParams}: {searchParams:Promise<{connection?:string}>}) {
-  const connection = (await searchParams).connection;
+export default async function SettingsPage({searchParams}: {searchParams:Promise<{connection?:string; saved?:string}>}) {
+  const { connection, saved } = await searchParams;
   const [acc] = await db.select({
     id: accounts.id, igUsername: accounts.igUsername, isActive: accounts.isActive,
     tokenExpiresAt: accounts.tokenExpiresAt,
@@ -50,9 +51,11 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
     await updateSettings(acc.id, {
       globalUserCooldownH: cooldown ? parseInt(cooldown) : null,
       defaultReplyText: formData.get('defaultReply')?.toString() || null,
-      intentGuardEnabled: formData.get('intentGuardEnabled') === 'on',
+      intentMode: formData.get('intentMode'),
+      reviewPhrases: formData.get('reviewPhrases'),
       conversationWindowH
     });
+    redirect('/settings?saved=ok');
   }
 
   async function saveToken(formData: FormData) {
@@ -109,26 +112,16 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
         <form action={saveSettings} className="space-y-4">
           <h2 className="font-semibold flex items-center gap-2"><Sliders className="w-4 h-4 text-muted-foreground" /> Comportamento global</h2>
           <div className="space-y-1.5">
-            <Label htmlFor="cooldown">Cooldown global por usuário (horas)</Label>
-            <Input id="cooldown" name="cooldown" type="number" min="0" max="720" defaultValue={s?.globalUserCooldownH ?? ''} placeholder="vazio = desligado" className="w-32" />
-            <p className="text-xs text-muted-foreground">Máximo 1 DM por usuário neste intervalo, independente da palavra/post.</p>
+            <Label htmlFor="cooldown">Intervalo por pessoa (horas)</Label>
+            <Input id="cooldown" name="cooldown" type="number" min="0" max="720" defaultValue={s?.globalUserCooldownH ?? ''} placeholder="Desligado" className="w-32" />
+            <p className="text-sm text-pretty text-muted-foreground">O intervalo vale para todas as regras. Use zero ou deixe em branco para desativar.</p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="defaultReply">Comentário público padrão</Label>
-            <Textarea id="defaultReply" name="defaultReply" rows={2} defaultValue={s?.defaultReplyText ?? ''} placeholder="Usado quando a palavra não tem um comentário próprio" />
+            <Textarea id="defaultReply" name="defaultReply" rows={2} defaultValue={s?.defaultReplyText ?? ''} placeholder="Usado se a regra não tiver resposta pública" />
           </div>
-          <div className="flex items-center gap-3">
-            <Checkbox
-              value="on"
-              id="intentGuardEnabled"
-              name="intentGuardEnabled"
-              defaultChecked={s?.intentGuardEnabled ?? true}
-              className="size-4"
-            />
-            <Label htmlFor="intentGuardEnabled">
-              Segurar envios em conversa (camada de intenção)
-            </Label>
-          </div>
+          <IntentModeField initial={accountIntentMode(s)} />
+          <ReviewPhrases initial={s?.reviewPhrases ?? []} />
           <div className="space-y-1.5">
             <Label htmlFor="conversationWindowH">
               Janela de conversa (horas)
@@ -143,7 +136,10 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
               className="w-32"
             />
           </div>
-          <Button type="submit">Salvar</Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit">Salvar</Button>
+            {saved === 'ok' && <p role="status" className="text-sm">Configurações salvas.</p>}
+          </div>
         </form>
       </Card>
     </div>

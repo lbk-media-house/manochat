@@ -54,6 +54,17 @@ describe('POST /api/keywords', () => {
     const res = await post({ primaryTerm: 'x', dmMessage: 'y'.repeat(9000) });
     expect(res.status).toBe(413);
   });
+  it('a API herda a conta e não pode substituir a decisão escolhida no painel', async () => {
+    const body = { primaryTerm: 'horários', dmMessage: 'Mensagem fictícia' };
+    expect((await post(body)).status).toBe(201);
+    const [created] = await db.select().from(keywords);
+    expect(created.intentMode).toBeNull();
+    await db.update(keywords).set({ intentMode: 'review' }).where(eq(keywords.id, created.id));
+    expect((await post({ ...body, intentMode: 'any' })).status).toBe(400);
+    expect((await post({ ...body, dmMessage: 'Outra mensagem' })).status).toBe(200);
+    const [changed] = await db.select().from(keywords);
+    expect(changed.intentMode).toBe('review');
+  });
   it('201 cria a palavra na conta única, normalizada', async () => {
     const res = await post({ primaryTerm: '  Teste-API ', variations: ['TesteApi'], dmMessage: 'https://example.org/x', replyText: 'ok' });
     expect(res.status).toBe(201);

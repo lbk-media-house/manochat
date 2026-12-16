@@ -1,4 +1,5 @@
-import { pgTable, uuid, text, boolean, integer, timestamp, jsonb, uniqueIndex, index } from 'drizzle-orm/pg-core';
+import { intentModes } from '../intent/types';
+import { pgEnum, pgTable, uuid, text, boolean, integer, timestamp, jsonb, uniqueIndex, index } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 export const accounts = pgTable('accounts', {
@@ -32,6 +33,8 @@ export const totpSetupPending = pgTable('totp_setup_pending', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull()
 });
 
+export const intentMode = pgEnum('intent_mode', intentModes);
+
 export const keywords = pgTable('keywords', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
   accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
@@ -41,6 +44,7 @@ export const keywords = pgTable('keywords', {
   dmMessage: text('dm_message').notNull(),
   replyText: text('reply_text'),
   isActive: boolean('is_active').notNull().default(true),
+  intentMode: intentMode('intent_mode'),
   fuzzyEnabled: boolean('fuzzy_enabled').notNull().default(true),
   timesSent: integer('times_sent').notNull().default(0),
   lastSentAt: timestamp('last_sent_at', { withTimezone: true }),
@@ -125,6 +129,8 @@ export const settings = pgTable('settings', {
   accountId: uuid('account_id').primaryKey().references(() => accounts.id, { onDelete: 'cascade' }),
   globalUserCooldownH: integer('global_user_cooldown_h'),
   defaultReplyText: text('default_reply_text'),
+  intentMode: intentMode('intent_mode'),
+  reviewPhrases: text('review_phrases').array().notNull().default(sql`'{}'::text[]`),
   intentGuardEnabled: boolean('intent_guard_enabled').notNull().default(true),
   conversationWindowH: integer('conversation_window_h').notNull().default(24),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()

@@ -20,6 +20,7 @@ export interface MatchResult<K extends MatchableKeyword> {
 
   candidate: string;
 
+  wholeMessage: boolean;
   coverage: number;
 
   tokenCount: number;
@@ -44,12 +45,16 @@ export function matchKeyword<K extends MatchableKeyword>(text: string, keywords:
     distance,
     matchedToken,
     candidate,
+    wholeMessage: candidate === normText,
     coverage: Math.min(1, candidate.replace(/\s+/g, '').length / denominator),
     tokenCount
   });
 
   for (const kw of keywords) {
     const candidates = [kw.primaryTerm, ...kw.variations].map(normalize).filter(Boolean);
+    if (candidates.includes(normText)) {
+      return build(kw, tokenCount === 1 ? 'exact' : 'phrase', 0, normText, normText);
+    }
     for (const cand of candidates) {
       const candTokens = cand.split(' ');
 

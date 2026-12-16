@@ -1,5 +1,7 @@
 'use server';
 import { db, settings, accounts } from '@/lib/db';
+import { intentModes } from '@/lib/intent/types';
+import { reviewLines, validReviewPhrases } from '@/lib/intent/phrases';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
@@ -13,17 +15,20 @@ async function requireAuth() {
   if (!s?.user) throw new Error('unauthorized');
 }
 
-export async function updateSettings(accountId: string, data: {
-  globalUserCooldownH: number | null;
-  defaultReplyText: string | null;
-  intentGuardEnabled: boolean;
-  conversationWindowH: number;
-}) {
+const preferences = z.object({
+  globalUserCooldownH: z.number().int().min(0).max(720).nullable(),
+  defaultReplyText: z.string().max(1000).nullable(),
+  conversationWindowH: z.number().int().min(1).max(168),
+  intentMode: z.enum(intentModes),
+  reviewPhrases: z.string().max(6100).refine(validReviewPhrases).transform(reviewLines)
+}).strict();
+
+export async function updateSettings(accountId: string, data: unknown) {
   await requireAuth();
-  await db.update(settings).set({ ...z.object({
-    globalUserCooldownH:z.number().int().min(0).max(720).nullable(), defaultReplyText:z.string().max(1000).nullable(),
-    intentGuardEnabled:z.boolean(), conversationWindowH:z.number().int().min(1).max(168)
-  }).strict().parse(data), updatedAt: new Date() }).where(eq(settings.accountId, accountId));
+  const parsed = preferences.parse(data);
+  const values = { ...parsed, intentGuardEnabled: parsed.intentMode !== 'any', updatedAt: new Date() };
+  await db.insert(settings).values({ accountId, ...values })
+    .onConflictDoUpdate({ target: settings.accountId, set: values });
   revalidatePath('/settings');
 }
 

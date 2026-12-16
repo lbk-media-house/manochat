@@ -16,6 +16,7 @@ export default async function EditKeywordPage({ params: paramsPromise }: { param
     replyText: keywords.replyText,
     isActive: keywords.isActive,
     fuzzyEnabled: keywords.fuzzyEnabled,
+    intentMode: keywords.intentMode,
     mediaId: keywords.mediaId,
     mediaPermalink: igMedia.permalink,
   }).from(keywords)

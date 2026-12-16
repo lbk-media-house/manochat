@@ -1,7 +1,6 @@
 import { db, dedupSends, events as eventsTable } from '@/lib/db';
 import { and, eq, gt, lt, sql } from 'drizzle-orm';
 import type { MatchableKeyword, MatchResult } from '@/lib/matching/match';
-import { isCommonWord } from './lexicon';
 import type { Channel, IntentSignals } from './types';
 
 export async function hasReceivedLink(accountId: string, fromIgUserId: string, keywordId: string): Promise<boolean> {
@@ -36,6 +35,7 @@ export interface BuildSignalsParams<K extends MatchableKeyword> {
   eventType: string;
   match: MatchResult<K>;
   conversationWindowH: number;
+  reviewPhrase: boolean;
 
   now?: Date;
 }
@@ -65,8 +65,8 @@ export async function buildSignals<K extends MatchableKeyword>(params: BuildSign
     candidate: match.candidate,
     coverage: match.coverage,
     tokenCount: match.tokenCount,
-    matchedTokenIsCommonWord: isCommonWord(match.matchedToken),
-    keywordIsCommonWord: isCommonWord(match.candidate),
+    wholeMessage: match.wholeMessage,
+    reviewPhrase: params.reviewPhrase,
     alreadyReceivedThisLink,
     humanThreadActive
   };
