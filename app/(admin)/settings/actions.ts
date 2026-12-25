@@ -51,11 +51,13 @@ export async function rotateToken(accountId: string, newToken: string) {
     replaced.push(...others.filter(other => names.has(other.igUserId) && decrypt(other.igAccessToken) === previous));
   }
   await db.transaction(async tx => {
-    for (const { id, igUserId } of replaced) {
+    for (const { id, igUserId, igAccessToken } of replaced) {
       await tx.update(accounts).set({
         igAccessToken: encrypt(newToken.trim()), igUsername: names.get(igUserId)!, isActive: true,
         tokenExpiresAt: null, validatedAt: new Date(), updatedAt: new Date()
-      }).where(eq(accounts.id, id));
+      }).where(and(eq(accounts.id, id),
+        // Só a conta escolhida pode ser reativada. Uma vizinha desconectada nesse intervalo fica como está.
+        id === acc.id ? undefined : eq(accounts.igAccessToken, igAccessToken)));
     }
   });
   revalidatePath('/', 'layout');

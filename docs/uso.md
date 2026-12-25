@@ -40,9 +40,9 @@ Em **Moderação**, selecione as publicações que deseja acompanhar. A classifi
 
 ## Com várias contas
 
-Com mais de uma conta conectada, o painel mostra um seletor abaixo do menu. **Todas as contas** reúne os números e acrescenta uma coluna com o nome de cada uma. Ao escolher uma conta, a **Visão geral**, as **Palavras-chave**, os **Eventos** e a **Moderação** mostram apenas os dados dela.
+Com mais de uma conta conectada, a **Visão geral**, as **Palavras-chave**, os **Eventos** e a **Moderação** mostram um seletor abaixo do menu. **Todas as contas** reúne os números e acrescenta uma coluna com o nome de cada uma. Ao escolher uma conta, essas telas mostram apenas os dados dela.
 
-Cada palavra-chave pertence a uma conta e não muda de dono depois de salva. Para usar a mesma palavra em duas contas, crie uma regra em cada. Em **Configurações**, clique no nome da conta para ver o acesso e ajustar o comportamento dela. O segundo fator protege o acesso ao painel inteiro.
+Cada palavra-chave pertence a uma conta e não muda de dono depois de salva. Para usar a mesma palavra em duas contas, crie uma regra em cada. Em **Configurações**, clique no nome da conta na lista para ver o acesso e ajustar o comportamento dela. O segundo fator protege o acesso ao painel inteiro.
 
 **Desconectar localmente** interrompe os envios da conta escolhida e preserva o histórico e as regras. As outras continuam funcionando. Para conectar uma nova, siga o [guia da Meta](meta.md#8-inclua-outras-contas).
 

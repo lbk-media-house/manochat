@@ -108,7 +108,7 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
             {all.map(a => (
               <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                 <Link href={'/settings?account=' + a.id} aria-current={a.id === acc.id ? 'true' : undefined}
-                  className={cn('min-w-0 text-balance [overflow-wrap:anywhere]', a.id === acc.id ? 'font-medium' : 'text-muted-foreground hover:text-foreground')}>@{a.igUsername}</Link>
+                  className={cn('min-w-0 text-xs [overflow-wrap:anywhere] sm:text-sm', a.id === acc.id ? 'font-medium' : 'text-muted-foreground hover:text-foreground')}>@{a.igUsername}</Link>
                 <Badge variant={!a.isActive ? 'outline' : a.expired ? 'destructive' : 'secondary'}>{state(a)}</Badge>
               </li>
             ))}
