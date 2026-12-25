@@ -92,6 +92,13 @@
       "when": 1798238142896,
       "tag": "0012_multiple_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798240118222,
+      "tag": "0013_instagram_metrics",
+      "breakpoints": true
     }
   ]
 }

@@ -38,9 +38,27 @@ Em **Configurações**, ajuste o intervalo por usuário, a janela de conversa e 
 
 Em **Moderação**, selecione as publicações que deseja acompanhar. A classificação automática requer [IA opcional](integracoes.md). A ocultação modifica a publicação real. Revise o histórico para desfazer uma ação quando necessário.
 
+## Acompanhar as métricas
+
+**Métricas** reúne os números do Instagram e as DMs enviadas nos últimos 7, 30 ou 90 dias. Clique no título de uma coluna para ordenar as publicações por aquele número. Na demonstração, os dados são fictícios. Na [homologação](testes.md), a tela fica desativada.
+
+| Número | O que significa |
+| --- | --- |
+| **Seguidores** | Total lido pelo ManoChat a cada dia. A variação compara o primeiro e o último dia registrados no período. |
+| **Novos** | Pessoas que começaram a seguir em cada dia, segundo a Meta. Não desconta quem deixou de seguir, por isso difere da variação. A Meta não informa esse número para contas com menos de 100 seguidores. |
+| **Visualizações, alcance, curtidas, comentários, salvos e compartilhamentos** | Acumulado de cada publicação desde a postagem. O período escolhe quais publicações entram na lista. |
+| **Interações** | Soma de curtidas, comentários, salvos e compartilhamentos. |
+| **DMs** | Envios concluídos a partir de comentários daquela publicação. Se a instalação [apaga eventos antigos](operacao.md#escolha-o-que-expira), os envios apagados saem da contagem. |
+
+Um traço indica que a Meta não informou o número. Isso acontece com curtidas ocultas, publicações anteriores à conta profissional e tokens sem a [permissão de métricas](meta.md#2-crie-o-app). O painel não soma o alcance das publicações, porque a mesma pessoa pode ter visto várias.
+
+O worker lê os números na inicialização e a cada seis horas. Publicações dos últimos 30 dias são relidas em cada ciclo. As mais antigas, uma vez por semana. Cada ciclo lê até 200 publicações por conta: as 150 mais recentes e 50 entre as que esperam há mais tempo. Se a Meta falhar várias vezes seguidas, a leitura para e continua no próximo ciclo. Para antecipar, use `bash manage.sh media` no servidor. A Meta pode levar até 48 horas para atualizar.
+
+O histórico de seguidores começa quando o ManoChat passa a ler a conta. No login unificado, a Meta também informa o total dos dias recentes.
+
 ## Com várias contas
 
-Com mais de uma conta conectada, a **Visão geral**, as **Palavras-chave**, os **Eventos** e a **Moderação** mostram um seletor abaixo do menu. **Todas as contas** reúne os números e acrescenta uma coluna com o nome de cada uma. Ao escolher uma conta, essas telas mostram apenas os dados dela.
+Com mais de uma conta conectada, a **Visão geral**, as **Métricas**, as **Palavras-chave**, os **Eventos** e a **Moderação** mostram um seletor abaixo do menu. **Todas as contas** reúne os números e acrescenta uma coluna com o nome de cada uma. Ao escolher uma conta, essas telas mostram apenas os dados dela.
 
 Cada palavra-chave pertence a uma conta e não muda de dono depois de salva. Para usar a mesma palavra em duas contas, crie uma regra em cada. Em **Configurações**, clique no nome da conta na lista para ver o acesso e ajustar o comportamento dela. O segundo fator protege o acesso ao painel inteiro.
 

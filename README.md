@@ -28,6 +28,7 @@ bash install.sh
 | Criar o aplicativo, validar o webhook e renovar o token | [Configurar o Instagram](docs/meta.md) |
 | Testar DMs com uma lista de visitantes | [Homologação isolada](docs/testes.md) |
 | Criar regras e revisar os pedidos | [Usar o painel](docs/uso.md) |
+| Acompanhar seguidores e publicações | [Métricas do Instagram](docs/uso.md#acompanhar-as-métricas) |
 | Proteger os dados, atualizar e recuperar a instalação | [Operação e privacidade](docs/operacao.md) |
 | Integrar outro sistema ou configurar IA | [Integrações opcionais](docs/integracoes.md) |
 | Alterar o código e rodar os testes | [Contribuir](CONTRIBUTING.md) |

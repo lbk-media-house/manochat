@@ -1,13 +1,15 @@
 import { RANGE_KEYS, RangeKey } from '@/lib/range';
 import { cn } from '@/lib/utils';
 
-export function RangeSelector({ active, basePath = '/', extraParams = {} }: { active: RangeKey; basePath?: string; extraParams?: Record<string, string | undefined> }) {
+export function RangeSelector({ active, basePath = '/', extraParams = {}, keys = RANGE_KEYS, initial = '24h' }: {
+  active: RangeKey; basePath?: string; extraParams?: Record<string, string | undefined>; keys?: RangeKey[]; initial?: RangeKey;
+}) {
   return (
     <div className="flex items-center gap-1 text-sm">
-      {RANGE_KEYS.map(k => {
+      {keys.map(k => {
         const params = new URLSearchParams();
         Object.entries(extraParams).forEach(([key, val]) => { if (val) params.set(key, val); });
-        if (k !== '24h') params.set('range', k);
+        if (k !== initial) params.set('range', k);
         const href = params.toString() ? `${basePath}?${params}` : basePath;
         return (
           <a

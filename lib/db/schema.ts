@@ -1,6 +1,6 @@
 import { loginTypes } from '../ig/login';
 import { intentModes } from '../intent/types';
-import { pgEnum, pgTable, uuid, text, boolean, integer, timestamp, jsonb, uniqueIndex, unique, primaryKey, index } from 'drizzle-orm/pg-core';
+import { pgEnum, pgTable, uuid, text, boolean, integer, bigint, date, timestamp, jsonb, uniqueIndex, unique, primaryKey, index } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 export const accounts = pgTable('accounts', {
@@ -11,6 +11,8 @@ export const accounts = pgTable('accounts', {
   igAccessToken: text('ig_access_token').notNull(),
   tokenExpiresAt: timestamp('token_expires_at', { withTimezone: true }),
   validatedAt: timestamp('validated_at', { withTimezone: true }),
+  // null até a primeira leitura. false indica um token sem a permissão de métricas.
+  metricsAllowed: boolean('metrics_allowed'),
   metaAppId: text('meta_app_id').notNull(),
   webhookVerifyToken: text('webhook_verify_token').notNull(),
   // null identifica instalações comuns. Uma lista vazia bloqueia todos os visitantes.
@@ -75,12 +77,31 @@ export const igMedia = pgTable('ig_media', {
   mediaType: text('media_type'),
   caption: text('caption'),
   postedAt: timestamp('posted_at', { withTimezone: true }),
+  // null significa que a Meta não informou. Zero é um valor.
+  views: bigint('views', { mode: 'number' }),
+  reach: bigint('reach', { mode: 'number' }),
+  likes: bigint('likes', { mode: 'number' }),
+  comments: bigint('comments', { mode: 'number' }),
+  saved: bigint('saved', { mode: 'number' }),
+  shares: bigint('shares', { mode: 'number' }),
+  metricsAt: timestamp('metrics_at', { withTimezone: true }),
   syncedAt: timestamp('synced_at', { withTimezone: true }).notNull().defaultNow()
 }, t => ({
   // Uma publicação em colaboração pode pertencer a duas contas da instalação.
   pk: primaryKey({ name: 'ig_media_account_id_id_pk', columns: [t.accountId, t.id] }),
   accountShortcode: index('ig_media_account_shortcode').on(t.accountId, t.shortcode),
   accountPosted: index('ig_media_account_posted').on(t.accountId, t.postedAt.desc())
+}));
+
+export const accountDays = pgTable('account_days', {
+  accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  day: date('day', { mode: 'string' }).notNull(),
+  // Total de seguidores observado no dia.
+  followers: bigint('followers', { mode: 'number' }),
+  // Quem passou a seguir no dia, sem descontar quem saiu. Não reconstrói o total.
+  newFollowers: bigint('new_followers', { mode: 'number' })
+}, t => ({
+  pk: primaryKey({ name: 'account_days_account_id_day_pk', columns: [t.accountId, t.day] })
 }));
 
 export const events = pgTable('events', {

@@ -6,6 +6,7 @@ import { logger } from '@/lib/logger';
 import { graphRequest, identify, refreshAccessToken, subscribeAccount, tokenRefreshEnabled } from './connection';
 import { accountNode } from './login';
 import { parseMediaPage } from './media-sync';
+import { readMetrics } from './metrics';
 
 async function activeAccounts() {
   const rows = await db.select().from(accounts).where(eq(accounts.isActive, true)).orderBy(asc(accounts.createdAt), asc(accounts.id));
@@ -94,11 +95,14 @@ export async function subscribeAccounts(comments?: boolean) {
 
 export async function syncMedia(accountId?: string) {
   if (!connectedMode()) throw new Error('Sincronização exige modo conectado.');
-  await eachConnected(syncAccountMedia, accountId);
+  await eachConnected(async (account, token) => {
+    await syncAccountMedia(account, token);
+    if (process.env.MANOCHAT_MODE === 'live') await readMetrics(account, token);
+  }, accountId);
 }
 
 async function syncAccountMedia(account: Account, token: string) {
-  let url: string | null = accountNode(account.igUserId) + '/media?limit=50&fields=id,permalink,media_type,caption,timestamp';
+  let url: string | null = accountNode(account.igUserId) + '/media?limit=50&fields=id,permalink,media_type,caption,timestamp,like_count,comments_count';
   for (let page = 0; url && page < 60; page++) {
     const body = await graphRequest(url, token);
     if (!Array.isArray((body as { data?: unknown })?.data)) throw new Error('Página de mídia inválida');

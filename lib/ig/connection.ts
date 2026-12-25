@@ -11,6 +11,10 @@ const assigned = z.object({
 });
 const MAX_PAGES = 20;
 
+export class GraphError extends Error {
+  constructor(public code: number) { super('A Meta não confirmou o acesso. Confira token e permissões.'); }
+}
+
 export async function graphRequest(path: string, token: string, method: 'GET' | 'POST' = 'GET') {
   if (!connectedMode()) throw new Error('Conexão desativada');
   const base = graphBase() + '/';
@@ -21,7 +25,11 @@ export async function graphRequest(path: string, token: string, method: 'GET' | 
     method, headers: { Authorization: 'Bearer ' + token },
     redirect: 'error', signal: AbortSignal.timeout(15000), cache: 'no-store'
   });
-  if (!response.ok) throw new Error('A Meta não confirmou o acesso. Confira token e permissões.');
+  if (!response.ok) {
+    // Só o código. A mensagem original pode reproduzir a credencial.
+    const body = await response.json().catch(() => null) as { error?: { code?: unknown } } | null;
+    throw new GraphError(Number(body?.error?.code) || 0);
+  }
   return response.json() as Promise<unknown>;
 }
 

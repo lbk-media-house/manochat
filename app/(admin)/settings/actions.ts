@@ -54,12 +54,14 @@ export async function rotateToken(accountId: string, newToken: string) {
     for (const { id, igUserId, igAccessToken } of replaced) {
       const saved = await tx.update(accounts).set({
         igAccessToken: encrypt(newToken.trim()), igUsername: names.get(igUserId)!, isActive: true,
-        tokenExpiresAt: null, validatedAt: new Date(), updatedAt: new Date()
+        tokenExpiresAt: null, metricsAllowed: null, validatedAt: new Date(), updatedAt: new Date()
       // Desconectar troca o token guardado. O que foi feito durante a consulta à Meta tem precedência.
       }).where(and(eq(accounts.id, id), eq(accounts.igAccessToken, igAccessToken))).returning({ id: accounts.id });
       if (id === acc.id && !saved.length) throw new Error('A conta mudou durante a troca. Tente de novo.');
     }
   });
+  // O novo token pode trazer a permissão de métricas que faltava.
+  if (process.env.MANOCHAT_MODE === 'live') for (const { id } of replaced) await requestSync(id);
   revalidatePath('/', 'layout');
 }
 
@@ -119,15 +121,20 @@ export async function connectAccounts(token: unknown, ids: unknown) {
   const unsubscribed: string[] = [];
   for (const account of added) {
     if (!await subscribed(account.id, account.igUserId, access.token)) unsubscribed.push(account.igUsername);
-    try {
-      const boss = await getBoss();
-      await boss.send(QUEUE_SYNC_MEDIA, { accountId: account.id }, { expireInSeconds: 600 });
-    } catch {
-      logger.warn({ accountId: account.id }, 'As publicações serão lidas na próxima sincronização');
-    }
+    await requestSync(account.id);
   }
   revalidatePath('/', 'layout');
   return { connected: added.map(account => account.igUsername), unsubscribed };
+}
+
+async function requestSync(accountId: string) {
+  try {
+    const boss = await getBoss();
+    // Vencido o prazo, a fila repete a tarefa sem interromper a primeira. Ele cobre a leitura inteira.
+    await boss.send(QUEUE_SYNC_MEDIA, { accountId }, { expireInSeconds: 3600, retryLimit: 1 });
+  } catch {
+    logger.warn({ accountId }, 'As publicações serão lidas na próxima sincronização');
+  }
 }
 
 async function subscribed(accountId: string, igUserId: string, token: string) {
