@@ -14,6 +14,7 @@ Proteja os arquivos `.env.demo`, `.env.test`, `.env.live` e, se existir, `.env.l
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Cadastro do primeiro administrador. Alterar esses campos não redefine um usuário existente. |
 | `MANOCHAT_IG_LOGIN` | `unified` para login unificado ou `instagram` para login direto. A ausência da variável preserva o login direto. Valor vazio ou diferente do cadastro impede a conexão. |
 | `META_APP_ID`, `META_APP_SECRET` | Identificam o app e validam a assinatura do webhook |
+| `META_LOGIN_CONFIG_ID`, `INSTAGRAM_APP_ID` | Opcionais. Ativam o [login pelo painel](meta.md#9-ative-o-login-pelo-painel) no login unificado e no direto, nessa ordem. Não são segredos. |
 | `IG_WEBHOOK_VERIFY_TOKEN` | Verificador escolhido pelo operador. Se mudar, repita a validação no painel da Meta. |
 | `IG_ACCESS_TOKEN` | Autorização inicial. Depois do cadastro, use **Configurações** para substituir o token. |
 | `MANOCHAT_TOKEN_REFRESH` | Em `live` com login direto, use `auto` para renovação pelo worker ou `manual` para troca manual. Login unificado e homologação usam troca manual. Sem valor, a renovação é manual. Veja o [guia do Instagram](meta.md#7-mantenha-o-acesso). |
@@ -61,7 +62,7 @@ docker compose --env-file .env.live logs --tail 40 worker
 
 O primeiro endpoint verifica a aplicação web. O segundo retorna 503 se o banco ou o worker falhar, se a fila atrasar mais de 15 minutos ou se ocorrerem pelo menos três falhas recentes de envio em uma hora. No modo conectado, também requer ao menos uma conta ativa. Todas as contas ativas precisam ter a identidade confirmada nos últimos 90 minutos e validade não vencida quando conhecida. **Configurações** mostra qual delas precisa de atenção. O worker valida a cada hora. Confirme a entrega real de eventos após mudanças na Meta, pois a saúde não verifica a assinatura da conta no webhook.
 
-A renovação usa uma chamada HTTPS de servidor para servidor. A Meta exige a credencial na consulta de renovação. Desative o registro de endereços completos, parâmetros e cabeçalhos também nas requisições de saída, inclusive no monitoramento. O worker registra uma falha sem mostrar a credencial. A substituição fica cifrada no banco. Uma cópia anterior pode conter um token que já não funciona.
+A renovação e o login pelo painel usam chamadas HTTPS de servidor para servidor. A Meta exige a credencial ou o segredo do app no endereço de algumas delas. A volta do login traz um código de uso único em `/api/instagram/callback`. Desative o registro de endereços completos, parâmetros e cabeçalhos também nas requisições de saída, inclusive no monitoramento. O worker registra uma falha sem mostrar a credencial. A substituição fica cifrada no banco. Uma cópia anterior pode conter um token que já não funciona.
 
 Use uma origem HTTPS dedicada, controle acesso ao painel, monitore falhas e aplique limites de tráfego no proxy. Evite registrar URLs com parâmetros de busca. O painel usa sessões com validade de 30 dias e permite ativar autenticação por aplicativo. Guarde os códigos de recuperação antes de fechar a tela. A instalação não envia e-mails de redefinição.
 

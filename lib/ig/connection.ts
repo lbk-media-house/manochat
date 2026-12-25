@@ -92,7 +92,8 @@ export function tokenRefreshEnabled() {
   return mode === 'auto';
 }
 
-const renewal = z.object({
+/** Resposta da Meta ao emitir ou renovar um token de longa duração. */
+export const longLived = z.object({
   access_token: z.string().min(1).max(4096).regex(/^[\x21-\x7e]+$/),
   token_type: z.string().regex(/^bearer$/i),
   expires_in: z.number().int().gt(86400).max(60 * 86400),
@@ -109,7 +110,7 @@ export async function refreshAccessToken(token: string) {
     const response = await fetch(url, {
       method: 'GET', redirect: 'error', signal: AbortSignal.timeout(15000), cache: 'no-store'
     });
-    if (response.ok) return renewal.parse(await response.json());
+    if (response.ok) return longLived.parse(await response.json());
   } catch {
     // Erros do transporte e da resposta podem conter credenciais.
   }

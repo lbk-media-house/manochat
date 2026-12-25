@@ -1,6 +1,6 @@
 # Criar o aplicativo e conectar o Instagram
 
-O ManoChat aceita o **login unificado** e o **login direto do Instagram**. Este guia atende quem administra uma ou mais contas profissionais e quer hospedar a aplicação. O acesso à conta é manual. Não há cadastro público de clientes nem fluxo OAuth para terceiros.
+O ManoChat aceita o **login unificado** e o **login direto do Instagram**. Este guia atende quem administra uma ou mais contas profissionais e quer hospedar a aplicação. A conta entra por um token gerado na Meta ou, depois da instalação, pelo [login no painel](#9-ative-o-login-pelo-painel). Não há cadastro público de clientes.
 
 Para testar só com visitantes autorizados, siga o [guia de homologação](testes.md). Os comandos de instalação e inscrição abaixo são para o ambiente normal.
 
@@ -24,7 +24,7 @@ Para testar só com visitantes autorizados, siga o [guia de homologação](teste
 | Métricas, opcional | `instagram_manage_insights` | `instagram_business_manage_insights` |
 
 Sem a permissão de métricas, o painel ainda mostra seguidores, curtidas e comentários. As respostas funcionam do mesmo jeito.
-**Login unificado.** Na etapa **Configure seu app**, crie uma configuração a partir do modelo ou selecione uma compatível com o Login do Instagram. Abra **Prévia > Editar permissões**. Mantenha as duas primeiras permissões para testar DMs. Inclua comentários para o fluxo completo. Remova as permissões de anúncios e publicação de conteúdo. Deixe a conta de anúncios fora da autorização. A URL de redirecionamento serve para gerar um link de login OAuth. O ManoChat recebe o token manualmente e não oferece essa rota. Reserve a URL do webhook para a etapa 5. Veja o [guia da Meta para login unificado](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started).
+**Login unificado.** Na etapa **Configure seu app**, crie uma configuração a partir do modelo ou selecione uma compatível com o Login do Instagram. Abra **Prévia > Editar permissões**. Mantenha as duas primeiras permissões para testar DMs. Inclua comentários para o fluxo completo. Remova as permissões de anúncios e publicação de conteúdo. Deixe a conta de anúncios fora da autorização. Em **URL de redirecionamento**, use `https://chat.example.org/api/instagram/callback` com seu domínio, se for ativar o [login pelo painel](#9-ative-o-login-pelo-painel). Reserve a URL do webhook para a etapa 5. Veja o [guia da Meta para login unificado](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started).
 
 **Login direto.** Se o app já usa **Configuração da API com login do Instagram**, mantenha esse fluxo e suas permissões. Veja o [guia do login direto](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started). Se o painel indicar que a opção está indisponível para o novo app, escolha `unified`.
 
@@ -96,7 +96,7 @@ O comando consulta a identidade e envia um POST para `/{id-da-conta}/subscribed_
 
 ## 7. Mantenha o acesso
 
-**Login unificado.** Confira a expiração na configuração da Meta. Mesmo um token sem vencimento pode perder acesso. O ManoChat usa troca manual e ignora `MANOCHAT_TOKEN_REFRESH=auto` nesse fluxo. Para substituir a credencial, use **Configurações > Validar e conectar** com um token do mesmo app que inclua a mesma conta. As outras contas ativas que usavam o token anterior e aparecem no novo são atualizadas juntas. Confira as demais antes de revogar o token antigo na Meta.
+**Login unificado.** Confira a expiração na configuração da Meta. Mesmo um token sem vencimento pode perder acesso. O ManoChat usa troca manual e ignora `MANOCHAT_TOKEN_REFRESH=auto` nesse fluxo. Com o [login pelo painel](#9-ative-o-login-pelo-painel), use **Reconectar com o Instagram**. Para substituir a credencial manualmente, use **Configurações > Validar e conectar** com um token do mesmo app que inclua a mesma conta. As outras contas ativas que usavam o token anterior e aparecem no novo são atualizadas juntas. Confira as demais antes de revogar o token antigo na Meta.
 
 **Login direto.** O [token gerado no painel](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started) tem validade de até 60 dias. A Meta permite [renovar um token de longa duração](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login) com pelo menos 24 horas de emissão, ainda válido e com a permissão `instagram_business_basic`.
 
@@ -104,7 +104,7 @@ Em uma nova instalação `live` com login direto, o instalador grava `MANOCHAT_T
 
 Com a renovação automática do login direto, o worker verifica a necessidade de renovação ao iniciar e a cada seis horas. Quando a validade ainda é desconhecida, ele aguarda pelo menos 24 horas após o cadastro ou a troca manual. Use um token recém-gerado para evitar que ele vença durante essa espera. Após a primeira renovação, **Configurações** mostra a validade informada pela Meta. A próxima tentativa ocorre quando faltarem dez dias ou menos.
 
-O worker confirma a identidade antes da renovação e com o novo token. Uma falha mantém a credencial armazenada e permite outra tentativa no próximo ciclo. Uma troca manual ou desconexão feita nesse intervalo tem prioridade. Se o acesso vencer, for revogado ou continuar sem confirmação, gere outro token da mesma conta, abra **Configurações** e use **Validar e conectar**. Confira a saúde e os eventos. Repetir o instalador não troca o token de uma conta existente.
+O worker confirma a identidade antes da renovação e com o novo token. Uma falha mantém a credencial armazenada e permite outra tentativa no próximo ciclo. Uma troca manual ou desconexão feita nesse intervalo tem prioridade. Se o acesso vencer, for revogado ou continuar sem confirmação, abra **Configurações** e use **Reconectar com o Instagram**, se o [login pelo painel](#9-ative-o-login-pelo-painel) estiver ativo, ou gere outro token da mesma conta e use **Validar e conectar**. Confira a saúde e os eventos. Repetir o instalador não troca o token de uma conta existente.
 
 Para interromper o acesso, use **Desconectar localmente**, remova também a integração e as inscrições na Meta e revogue o token. Confira as cópias de segurança.
 
@@ -113,11 +113,36 @@ Para interromper o acesso, use **Desconectar localmente**, remova também a inte
 O ambiente `live` atende várias contas com o mesmo app e o mesmo tipo de login.
 
 1. Repita a etapa 3 para a nova conta. No login unificado, atribua a conta ao usuário do sistema e gere um token que inclua todas as contas desejadas. No login direto, gere um token para cada conta.
-2. Abra **Configurações > Conectar contas**, cole o token e clique em **Conferir contas**. Nada é salvo nessa consulta.
+2. Abra **Configurações > Conectar contas**. Com o [login pelo painel](#9-ative-o-login-pelo-painel) ativo, use **Entrar com o Instagram** e siga para o passo 4. Sem ele, cole o token e clique em **Conferir contas**. Nada é salvo nessa consulta.
 3. Marque as contas e clique em **Conectar**. O ManoChat cifra o token, inscreve cada conta nos campos **comments** e **messages** e lê as publicações. Se a Meta não confirmar a inscrição, a conta continua cadastrada. Corrija as permissões, abra a conta em **Configurações** e use **Refazer inscrição de eventos**.
 4. Crie as regras da nova conta. Ela começa sem palavras-chave e com as configurações iniciais. Repita o teste da etapa 6.
 
 Uma conta já cadastrada aparece na lista sem poder ser marcada. Para reconectá-la ou trocar o token, abra a conta em **Configurações**. Veja como [trabalhar com várias contas](uso.md#com-várias-contas).
+
+## 9. Ative o login pelo painel
+
+Com o login ativo, **Conectar contas** mostra **Entrar com o Instagram**. A pessoa que administra autoriza a conta na Meta e volta ao painel, sem copiar tokens. A primeira conta ainda entra pelo instalador. O recurso existe apenas no ambiente `live`.
+
+1. No app da Meta, cadastre a URL de retorno `https://chat.example.org/api/instagram/callback` com seu domínio. Ela precisa ser idêntica, sem barra no final. No login unificado, fica em **Configure seu app > URL de redirecionamento**. No login direto, em **Configuração da API com login do Instagram > Configurar login da empresa > Configurações > URIs de redirecionamento do OAuth**.
+2. Acrescente ao `.env.live` o ID do seu tipo de login. Nenhum dos dois é segredo.
+
+| Login | Variável | Onde obter |
+| --- | --- | --- |
+| Unificado | `META_LOGIN_CONFIG_ID` | O `config_id` da **URL de login**, na configuração da etapa 2 |
+| Direto | `INSTAGRAM_APP_ID` | **ID do app do Instagram**, ao lado do Instagram App Secret. É diferente do App ID da Meta. |
+
+3. Execute `bash install.sh live` e abra **Configurações > Conectar contas**.
+
+No login direto, o painel pede as quatro permissões da etapa 2, inclusive a de métricas. Inclua todas no app. O token recebido vale 60 dias, e o painel já mostra a validade. No login unificado, as permissões vêm da configuração.
+
+Em **Conectar contas**, as contas autorizadas que ainda não estão no painel são incluídas sem regras e as ativas recebem o novo token. No login unificado, a configuração precisa incluir as permissões usadas por todas elas. Em **Reconectar com o Instagram**, mudam a conta aberta e as que dividiam o token anterior com ela. Uma conta desconectada continua desconectada, mesmo que apareça na autorização. Para religá-la, abra a conta em **Configurações** e use **Reconectar com o Instagram**.
+
+| Aviso no painel | Confira |
+| --- | --- |
+| **Este login não vale mais** | O pedido dura dez minutos, vale uma vez e precisa terminar no mesmo navegador e na mesma sessão |
+| **A Meta não confirmou o login** | URL de retorno idêntica, ID da tabela acima e segredo do mesmo app |
+| **Faltou autorizar mensagens ou comentários** | As permissões do app e as opções marcadas na tela da Meta |
+| **O login foi feito com outra conta** | Saia do Instagram no navegador e entre com a conta mostrada |
 
 ## Antes de operar com público real
 
