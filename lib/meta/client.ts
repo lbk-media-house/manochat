@@ -6,7 +6,8 @@ export class MetaError extends Error {
     super(message);
   }
   isTokenInvalid() { return this.code === 190; }
-  isRateLimit() { return this.code === 4 || this.code === 17 || this.code === 32 || this.code === 613; }
+  // 80002 é o limite do Instagram e 80006 o do Messenger.
+  isRateLimit() { return [4, 17, 32, 613, 80002, 80006].includes(this.code); }
 }
 
 async function callGraph(target: string | { senderId: string }, init: RequestInit, accessToken: string): Promise<any> {

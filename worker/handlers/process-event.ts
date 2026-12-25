@@ -9,6 +9,7 @@ import { buildSignals } from '@/lib/intent/signals';
 import { accountIntentMode, decide, matchesReviewPhrase } from '@/lib/intent/gate';
 import { classifyIntent } from '@/lib/llm/classifier';
 import { moderateComment } from '@/lib/llm/moderator';
+import { pausedSince } from '../rate-limit';
 
 export async function processEvent(eventId: string): Promise<void> {
   let decisionReasonForSend = 'intencao_clara';
@@ -206,6 +207,14 @@ export async function processEvent(eventId: string): Promise<void> {
     }
   }
 
+  const limited = { status: 'rate_limited', statusDetail: 'Aguardando o limite de envios da Meta' };
+  const pause = await pausedSince(acc.id);
+  if (pause) {
+    // Mantém o horário da recusa, para que a chegada de novos pedidos não prolongue a pausa.
+    await db.update(eventsTable).set({ ...limited, matchedKeywordId: matched.id, processedAt: pause }).where(eq(eventsTable.id, eventId));
+    return;
+  }
+
   const accessToken = decrypt(acc.igAccessToken);
   const deliver = () => event.eventType === 'comment' && event.metaEventId
     ? sendDmToCommenter(event.metaEventId, matched.dmMessage, accessToken, acc.igUserId)
@@ -257,8 +266,8 @@ export async function processEvent(eventId: string): Promise<void> {
     // O rollback solta a trava da regra e ela pode ter sido removida antes deste registro.
     const matchedKeywordId = testing ? null : matched.id;
     if (err instanceof MetaError && err.isRateLimit()) {
-      await db.update(eventsTable).set({ status: 'rate_limited', statusDetail: err.message, matchedKeywordId, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
-      throw err;
+      await db.update(eventsTable).set({ ...limited, matchedKeywordId, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
+      return;
     }
     if (err instanceof MetaError && err.isTokenInvalid()) {
       await db.update(eventsTable).set({ status: 'matched_failed', statusDetail: 'token invalid', matchedKeywordId, forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
