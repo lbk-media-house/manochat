@@ -105,7 +105,7 @@
   --warning-foreground: oklch(0.421 0.095 57.708);
   --invert: oklch(0.21 0.006 285.885);
   --invert-foreground: oklch(0.985 0 0);
-  --radius: 0.25rem;
+  --radius: 0.375rem;
   --background-image-atmosphere-teal: linear-gradient(180deg, oklch(0.1594 0.0286 181.9513) 47.115%, oklch(0.4268 0.0753 184.6553) 69.114%, oklch(0.7779 0.0444 84.5367) 97.115%);
   --atmosphere-teal-foreground: oklch(0.7779 0.0444 84.5367);
   --background-image-atmosphere-orange: linear-gradient(180deg, oklch(0.6531 0.1995 36.8201) 0%, oklch(0.7779 0.0444 84.5367) 75%);
