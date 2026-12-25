@@ -55,12 +55,12 @@ export function ModerationAddForm({ accounts, accountId: initialAccount, onResol
       <AccountField accounts={accounts} value={accountId} onChange={id => { setAccountId(id); setMedia(null); setError(''); }} />
       <div className="space-y-1.5">
         <Label htmlFor="mod-url">Link da publicação</Label>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Input
             id="mod-url"
             value={url}
             onChange={e => { setUrl(e.target.value); setMedia(null); setError(''); }}
-            className="flex-1"
+            className="min-w-48 flex-1"
             placeholder="https://www.instagram.com/p/..."
           />
           <Button type="button" variant="outline" onClick={conferir} disabled={busy || !accountId || !url.trim()}>

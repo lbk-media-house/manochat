@@ -1,6 +1,6 @@
 # 0001. Uma conta por instalação
 
-Decisão aceita.
+Decisão aceita. O limite de uma conta foi substituído pela decisão [0005](0005-varias-contas.md).
 
 O painel Next.js, o worker em Node.js e o PostgreSQL são executados com Docker Compose. O banco também guarda a fila pg-boss. Um serviço de preparação aplica as migrações e confere a identidade antes da inicialização. O painel registra a entrada e o worker interpreta a regra, verifica duplicidade e tenta o envio.
 
