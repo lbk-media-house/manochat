@@ -38,6 +38,23 @@ Se a Meta recusar os botões em um envio, o ManoChat manda a mesma mensagem em t
 
 Escreva `{username}` na mensagem ou no comentário público para incluir o nome de usuário de quem vai receber. Se a Meta não informar o nome, o ManoChat retira o marcador e a pontuação que o acompanha.
 
+## Resultados de uma regra
+
+Em **Palavras-chave**, abra a palavra para ver os resultados dos últimos 7, 30 ou 90 dias.
+
+* **Pedidos** são as mensagens em que a regra foi reconhecida. **Respostas enviadas** e **Com clique** mostram quantas avançaram. O clique conta no dia em que o pedido chegou e a proporção considera só as mensagens com botões.
+* **Botões** compara os links da regra. Um botão retirado continua na lista enquanto houver envios dele no período.
+* **Origem dos pedidos** mostra as publicações, as mensagens diretas e as respostas a stories.
+* **Baixar CSV** exporta uma linha por dia, em colunas que o Excel em português abre direto.
+
+Os números vêm dos eventos guardados. Se a instalação [apaga eventos antigos](operacao.md#escolha-o-que-expira), um período maior que esse prazo aparece incompleto.
+
+### Link público
+
+**Criar link público** gera um endereço para mostrar os resultados a quem não entra no painel, como um cliente. A página traz a palavra da regra, o nome da conta, os números, as publicações e os botões com o domínio de destino, inclusive os já retirados. A legenda de uma publicação apagada no Instagram pode continuar visível. Mensagens recebidas, nomes de quem escreveu e o texto da resposta ficam de fora. Os números podem levar um minuto para atualizar.
+
+Qualquer pessoa com o endereço consegue abrir. **Desativar link** fecha a página na hora, e um novo link recebe outro endereço.
+
 ## Com uma conta conectada
 
 Uma regra geral pode alcançar comentários em várias publicações e mensagens diretas. Para uma campanha específica, selecione **Uma publicação**, cole o endereço da publicação ou do reel, clique em **Conferir** e revise a legenda. O worker atualiza a lista na inicialização e a cada seis horas. Para antecipar, use `bash manage.sh media` no servidor.

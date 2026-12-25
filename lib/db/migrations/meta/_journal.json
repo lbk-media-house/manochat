@@ -106,6 +106,13 @@
       "when": 1798241919303,
       "tag": "0014_tracked_links",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1798242495550,
+      "tag": "0015_rule_reports",
+      "breakpoints": true
     }
   ]
 }

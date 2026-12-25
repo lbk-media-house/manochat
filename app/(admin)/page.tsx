@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Demo } from '@/components/demo';
 import { accounts, db, events, keywords } from '@/lib/db';
 import { selectedAccount } from '@/lib/accounts';
@@ -95,7 +96,7 @@ export default async function DashboardPage({ searchParams: searchParamsPromise 
           <TableBody>
             {topKw.filter(k => k.count > 0).map(k => (
               <TableRow key={k.id}>
-                <TableCell className="px-0">{k.term}</TableCell>
+                <TableCell className="px-0"><Link href={`/keywords/${k.id}/results`} className="underline decoration-border underline-offset-2 hover:decoration-foreground">{k.term}</Link></TableCell>
                 {showAccount && <TableCell className="text-muted-foreground">@{k.account}</TableCell>}
                 <TableCell className="px-0 text-right tabular-nums">{k.count}</TableCell>
               </TableRow>

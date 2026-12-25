@@ -6,7 +6,7 @@ import { selectedAccount } from '@/lib/accounts';
 import { APP_TIME_ZONE, formatDate } from '@/lib/format-date';
 import { combine, shortDay, summarizeDays } from '@/lib/metrics-summary';
 import { parseRange, type RangeKey } from '@/lib/range';
-import { FollowerChart } from '@/components/follower-chart';
+import { DayChart } from '@/components/day-chart';
 import { RangeSelector } from '@/components/range-selector';
 import { StatCard } from '@/components/stat-card';
 import { Button } from '@/components/ui/button';
@@ -122,7 +122,8 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
           )}
         </div>
         {single
-          ? <FollowerChart key={single.id + range.key} days={days.map(({ day, followers, newFollowers }) => ({ day, followers, newFollowers }))} />
+          ? <DayChart key={single.id + range.key} name="Seguidores por dia" days={days.map(({ day, followers, newFollowers }) => ({ day, values: [followers, newFollowers] }))}
+              measures={[{ label: 'Seguidores', unit: 'seguidores', color: 'var(--chart-2)' }, { label: 'Novos no dia', unit: 'novos no dia' }]} />
           : (
             <Table>
               <TableHeader><TableRow>

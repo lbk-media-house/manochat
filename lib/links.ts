@@ -1,5 +1,6 @@
 import { and, asc, count, eq, gt, isNotNull, sql } from 'drizzle-orm';
 import { db, links, linkSends, type Link, type Transaction } from '@/lib/db';
+import { fromToken, toToken } from '@/lib/token';
 
 type Button = { id?: string; title: string; url: string };
 
@@ -28,12 +29,10 @@ export async function trackedButtons(eventId: string, buttons: Link[]) {
   return buttons.map(({ id, title }) => ({ title, url: new URL('/r/' + toToken(ids.get(id)!), base).href }));
 }
 
-const toToken = (id: string) => Buffer.from(id.replaceAll('-', ''), 'hex').toString('base64url');
-
 /** Destino do endereço enviado. Só devolve o que está cadastrado. */
 export async function openLink(token: string, click: boolean) {
-  if (!/^[\w-]{22}$/.test(token)) return null;
-  const id = Buffer.from(token, 'base64url').toString('hex');
+  const id = fromToken(token);
+  if (!id) return null;
   if (!click) {
     const [link] = await db.select({ url: links.url }).from(linkSends).innerJoin(links, eq(links.id, linkSends.linkId)).where(eq(linkSends.id, id));
     return link?.url ?? null;

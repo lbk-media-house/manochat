@@ -58,6 +58,8 @@ export const keywords = pgTable('keywords', {
   isActive: boolean('is_active').notNull().default(true),
   intentMode: intentMode('intent_mode'),
   fuzzyEnabled: boolean('fuzzy_enabled').notNull().default(true),
+  // Faz parte do endereço do relatório público. null mantém o relatório fechado.
+  reportToken: uuid('report_token').unique('keywords_report_token_unique'),
   timesSent: integer('times_sent').notNull().default(0),
   lastSentAt: timestamp('last_sent_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

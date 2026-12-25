@@ -134,7 +134,9 @@ export function KeywordsTable({ rows, showAccount }: { rows: KeywordRow[]; showA
           <TableBody>
             {visible.map((r) => (
               <TableRow key={r.id}>
-                <TableCell className="px-4 py-3 font-medium">{r.primaryTerm}</TableCell>
+                <TableCell className="px-4 py-3 font-medium">
+                  <Link href={`/keywords/${r.id}/results`} title="Ver resultados" className="underline decoration-border underline-offset-2 hover:decoration-foreground">{r.primaryTerm}</Link>
+                </TableCell>
                 {showAccount && <TableCell className="max-w-36 truncate" title={'@' + r.account}>@{r.account}</TableCell>}
                 <TableCell className="text-muted-foreground">{r.variations.join(', ') || '-'}</TableCell>
                 <TableCell>
