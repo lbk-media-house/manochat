@@ -69,6 +69,35 @@ export const keywords = pgTable('keywords', {
   accountActive: index('keywords_account_active').on(t.accountId).where(sql`is_active = true`)
 }));
 
+export const links = pgTable('links', {
+  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+  accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  // Sem a regra, o link segue abrindo para quem já recebeu a mensagem.
+  keywordId: uuid('keyword_id').references(() => keywords.id, { onDelete: 'set null' }),
+  // Ordem do botão na mensagem. null indica um botão retirado da regra.
+  position: integer('position'),
+  title: text('title').notNull(),
+  url: text('url').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+}, t => ({
+  keyword: index('links_keyword').on(t.keywordId)
+}));
+
+export const linkSends = pgTable('link_sends', {
+  // Faz parte do endereço enviado. Cada botão de cada mensagem tem o seu.
+  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+  linkId: uuid('link_id').notNull().references(() => links.id, { onDelete: 'cascade' }),
+  // Agrupa os botões de uma mensagem. Sem chave estrangeira, a contagem continua depois que o evento expira.
+  eventId: uuid('event_id').notNull(),
+  // null até a Meta confirmar o envio.
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  clicks: integer('clicks').notNull().default(0),
+  firstClickAt: timestamp('first_click_at', { withTimezone: true })
+}, t => ({
+  eventLink: uniqueIndex('link_sends_event_link_unique').on(t.eventId, t.linkId),
+  link: index('link_sends_link').on(t.linkId)
+}));
+
 export const igMedia = pgTable('ig_media', {
   id: text('id').notNull(),
   accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
@@ -202,6 +231,7 @@ export const moderationActions = pgTable('moderation_actions', {
 
 export type Account = typeof accounts.$inferSelect;
 export type Keyword = typeof keywords.$inferSelect;
+export type Link = typeof links.$inferSelect;
 export type IgMedia = typeof igMedia.$inferSelect;
 export type Event = typeof events.$inferSelect;
 export type ModeratedMedia = typeof moderatedMedia.$inferSelect;

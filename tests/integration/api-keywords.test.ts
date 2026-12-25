@@ -71,7 +71,7 @@ describe('POST /api/keywords', () => {
     expect(changed.intentMode).toBe('review');
   });
   it('permite escolher o modo no painel mesmo com textos no limite da API', async () => {
-    const data = { primaryTerm: 'a'.repeat(200), variations: ['b'.repeat(200)], dmMessage: 'c'.repeat(4000), replyText: 'd'.repeat(2000) };
+    const data = { primaryTerm: 'a'.repeat(200), variations: ['b'.repeat(200)], dmMessage: 'c'.repeat(1000), replyText: 'd'.repeat(2000) };
     const res = await post(data);
     expect(res.status).toBe(201);
     const { id } = await res.json();

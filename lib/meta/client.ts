@@ -2,7 +2,7 @@ import { logger } from '@/lib/logger';
 import { accountNode, graphBase } from '@/lib/ig/login';
 
 export class MetaError extends Error {
-  constructor(public code: number, public type: string, message: string, public httpStatus: number) {
+  constructor(public code: number, public type: string, message: string, public httpStatus: number, public buttonsRefused = false) {
     super(message);
   }
   isTokenInvalid() { return this.code === 190; }
@@ -24,27 +24,39 @@ async function callGraph(target: string | { senderId: string }, init: RequestIni
   if (!res.ok || json.error) {
     const err = json.error ?? {};
     logger.warn({ status: res.status }, 'Graph API error');
-    throw new MetaError(err.code ?? 0, err.type ?? 'Unknown', `HTTP ${res.status}`, res.status);
+    // O texto da Meta pode citar a pessoa ou o conteúdo. Guarde só a conclusão.
+    throw new MetaError(err.code ?? 0, err.type ?? 'Unknown', `HTTP ${res.status}`, res.status, err.code === 100 && /template|button/i.test(String(err.message)));
   }
   return json;
 }
 
-async function sendMessage(recipient: { id: string } | { comment_id: string }, text: string, accessToken: string, senderId: string) {
-  const json = await callGraph({ senderId }, {
-    method: 'POST',
-    body: JSON.stringify({ recipient, message: { text } })
-  }, accessToken);
+type Button = { title: string; url: string };
+
+async function sendMessage(recipient: { id: string } | { comment_id: string }, text: string, accessToken: string, senderId: string, buttons: Button[] = []) {
+  const send = (message: object) => callGraph({ senderId }, { method: 'POST', body: JSON.stringify({ recipient, message }) }, accessToken);
+  const template = { attachment: { type: 'template', payload: { template_type: 'button', text, buttons: buttons.map(({ title, url }) => ({ type: 'web_url', title, url })) } } };
+  const json = await (buttons.length ? send(template) : send({ text })).catch(error => {
+    // Só uma recusa do modelo garante que nada chegou. Repetir após outro erro pode duplicar a mensagem.
+    if (!buttons.length || !(error instanceof MetaError) || !error.buttonsRefused) throw error;
+    return send({ text: text + '\n\n' + buttons.map(({ title, url }) => title + ': ' + url).join('\n') });
+  });
   const messageId = json.message_id ?? json.id;
   if (typeof messageId !== 'string' || !messageId.trim()) throw new Error('A Meta não confirmou o envio da mensagem.');
   return { messageId };
 }
 
-export function sendDmToCommenter(commentId: string, text: string, accessToken: string, senderId: string) {
-  return sendMessage({ comment_id: commentId }, text, accessToken, senderId);
+export function sendDmToCommenter(commentId: string, text: string, accessToken: string, senderId: string, buttons?: Button[]) {
+  return sendMessage({ comment_id: commentId }, text, accessToken, senderId, buttons);
 }
 
-export function sendDmToUser(igUserId: string, text: string, accessToken: string, senderId: string) {
-  return sendMessage({ id: igUserId }, text, accessToken, senderId);
+export function sendDmToUser(igUserId: string, text: string, accessToken: string, senderId: string, buttons?: Button[]) {
+  return sendMessage({ id: igUserId }, text, accessToken, senderId, buttons);
+}
+
+/** O evento de mensagem traz só o ID de quem escreveu. Sem o nome, o envio segue. */
+export async function findUsername(igUserId: string, accessToken: string): Promise<string | null> {
+  const profile = await callGraph(`/${igUserId}?fields=username`, {}, accessToken).catch(() => null);
+  return typeof profile?.username === 'string' ? profile.username : null;
 }
 
 export async function postCommentOnMedia(mediaId: string, message: string, accessToken: string): Promise<{ commentId: string }> {

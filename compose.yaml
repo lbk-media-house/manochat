@@ -87,6 +87,8 @@ services:
       disable: true
     environment:
       <<: [*common, *retention]
+      # Origem dos links enviados nas mensagens.
+      NEXTAUTH_URL: ${NEXTAUTH_URL:?Defina a URL pública}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}

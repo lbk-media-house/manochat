@@ -1,6 +1,8 @@
 'use server';
 import { db, keywords } from '@/lib/db';
-import { dmMessage, replyText, term } from '@/lib/api/keyword-input';
+import { button, dmMessage, messageFits, replyText, term } from '@/lib/api/keyword-input';
+import { MAX_BUTTONS } from '@/lib/dm-text';
+import { saveButtons } from '@/lib/links';
 import { intentModes } from '@/lib/intent/types';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
@@ -14,12 +16,14 @@ const rule = z.object({
   primaryTerm: term,
   variations: z.array(term).max(100),
   dmMessage,
+  buttons: z.array(button.extend({ id: z.string().uuid().optional() })).max(MAX_BUTTONS).default([]),
   replyText,
   isActive: z.boolean(),
   fuzzyEnabled: z.boolean(),
   mediaId: z.string().max(128).nullable()
 }).strict();
-const newRule = rule.extend({ accountId: z.string().uuid() });
+const newRule = rule.extend({ accountId: z.string().uuid() }).superRefine(messageFits);
+const savedRule = rule.superRefine(messageFits);
 
 async function requireAuth() {
   const s = await getServerSession(authOptions);
@@ -45,17 +49,23 @@ export async function resolveMedia(accountId: string, url: string) {
 
 export async function createKeyword(data: unknown) {
   await requireAuth();
-  const values = newRule.parse(data);
+  const { buttons, ...values } = newRule.parse(data);
   if (await belongsToOther(values.accountId, values.mediaId)) throw new Error('A publicação é de outra conta.');
-  await db.insert(keywords).values(values);
+  await db.transaction(async tx => {
+    const [{ id }] = await tx.insert(keywords).values(values).returning({ id: keywords.id });
+    await saveButtons(tx, values.accountId, id, buttons);
+  });
   revalidatePath('/keywords');
 }
 
 export async function updateKeyword(id: string, data: unknown) {
   await requireAuth();
-  const values = rule.parse(data);
+  const { buttons, ...values } = savedRule.parse(data);
   const [current] = await db.select({ accountId: keywords.accountId }).from(keywords).where(eq(keywords.id, id));
   if (!current || await belongsToOther(current.accountId, values.mediaId)) throw new Error('A publicação é de outra conta.');
-  await db.update(keywords).set({ ...values, updatedAt: new Date() }).where(eq(keywords.id, id));
+  await db.transaction(async tx => {
+    await tx.update(keywords).set({ ...values, updatedAt: new Date() }).where(eq(keywords.id, id));
+    await saveButtons(tx, current.accountId, id, buttons);
+  });
   revalidatePath('/keywords');
 }

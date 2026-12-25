@@ -4,6 +4,8 @@ import { db, accounts } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { bearerMatches } from '@/lib/api/bearer';
 import { keywordInput } from '@/lib/api/keyword-input';
+import { dmFits } from '@/lib/dm-text';
+import { activeButtons, saveButtons } from '@/lib/links';
 import { rateLimit } from '@/lib/api/rate-limit';
 import { extractIp } from '@/lib/auth-attempts';
 import { belongsToOther, findMediaByUrl } from '@/lib/ig/find-media';
@@ -14,6 +16,8 @@ export const dynamic = 'force-dynamic';
 const MAX_BODY_BYTES = 8 * 1024;
 const RATE_LIMIT = 30;
 const RATE_WINDOW_MS = 60_000;
+
+class MessageTooLong extends Error {}
 
 const json = (status: number, body: unknown) => NextResponse.json(body, { status });
 
@@ -77,31 +81,47 @@ export async function POST(req: NextRequest) {
     values (${acc.id}, ${d.primaryTerm}, ${sql.param(d.variations)}::text[], ${mediaId}, ${d.dmMessage}, ${d.replyText}, ${d.isActive}, ${d.fuzzyEnabled})`;
   type Resultado = { id: string; primary_term: string; created: boolean };
 
-  const row = d.seExistir === 'recusar'
-    ? await db.transaction(async tx => {
-        const [criada] = await tx.execute<Resultado>(sql`
-          ${inserir}
-          on conflict (account_id, primary_term, coalesce(media_id, '')) do nothing
-          returning id, primary_term, true as created`);
-        if (criada) return criada;
-
-        const [igual] = await tx.execute<Resultado>(sql`
-          select id, primary_term, false as created from keywords
-          where account_id = ${acc.id} and primary_term = ${d.primaryTerm}
-            and coalesce(media_id, '') = coalesce(${mediaId}::text, '')
-            and variations = ${sql.param(d.variations)}::text[]
-            and dm_message = ${d.dmMessage}
-            and reply_text is not distinct from ${d.replyText}::text
-            and is_active = ${d.isActive} and fuzzy_enabled = ${d.fuzzyEnabled}
-          for share`);
-        return igual;
-      }, { isolationLevel: 'read committed' })
-    : (await db.execute<Resultado>(sql`
+  const row = await db.transaction(async tx => {
+    if (d.seExistir === 'recusar') {
+      const [criada] = await tx.execute<Resultado>(sql`
         ${inserir}
-        on conflict (account_id, primary_term, coalesce(media_id, '')) do update set
-          dm_message = excluded.dm_message, variations = excluded.variations, reply_text = excluded.reply_text,
-          is_active = excluded.is_active, updated_at = now()
-        returning id, primary_term, (xmax = 0) as created`))[0];
+        on conflict (account_id, primary_term, coalesce(media_id, '')) do nothing
+        returning id, primary_term, true as created`);
+      if (criada) {
+        await saveButtons(tx, acc.id, criada.id, d.buttons ?? []);
+        return criada;
+      }
+
+      const [igual] = await tx.execute<Resultado>(sql`
+        select id, primary_term, false as created from keywords
+        where account_id = ${acc.id} and primary_term = ${d.primaryTerm}
+          and coalesce(media_id, '') = coalesce(${mediaId}::text, '')
+          and variations = ${sql.param(d.variations)}::text[]
+          and dm_message = ${d.dmMessage}
+          and reply_text is not distinct from ${d.replyText}::text
+          and is_active = ${d.isActive} and fuzzy_enabled = ${d.fuzzyEnabled}
+        for share`);
+      if (!igual || !d.buttons) return igual;
+      const atuais = await activeButtons(tx, igual.id);
+      const iguais = atuais.length === d.buttons.length && atuais.every((b, i) => b.title === d.buttons![i].title && b.url === d.buttons![i].url);
+      return iguais ? igual : undefined;
+    }
+
+    const [salva] = await tx.execute<Resultado>(sql`
+      ${inserir}
+      on conflict (account_id, primary_term, coalesce(media_id, '')) do update set
+        dm_message = excluded.dm_message, variations = excluded.variations, reply_text = excluded.reply_text,
+        is_active = excluded.is_active, updated_at = now()
+      returning id, primary_term, (xmax = 0) as created`);
+    if (d.buttons) await saveButtons(tx, acc.id, salva.id, d.buttons);
+    // Quem não informa botões mantém os do painel. O texto novo precisa caber junto deles.
+    else if (!dmFits(d.dmMessage, true) && (await activeButtons(tx, salva.id)).length) throw new MessageTooLong();
+    return salva;
+  }, { isolationLevel: 'read committed' }).catch(error => {
+    if (error instanceof MessageTooLong) return 'message_too_long' as const;
+    throw error;
+  });
+  if (row === 'message_too_long') return json(400, { error: row });
   if (!row) return json(409, { erro: 'palavra_em_uso' });
 
   logger.info({ ip, accountId: acc.id, id: row.id, primaryTerm: row.primary_term, mediaId, created: row.created }, 'api keywords: saved');

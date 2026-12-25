@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink, Pencil, Search, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
@@ -18,13 +19,17 @@ export type KeywordRow = {
   variations: string[];
   dmMessage: string;
   timesSent: number;
+  /** Destino do primeiro botão. */
+  button: string | null;
+  /** null quando nenhuma mensagem com botões foi enviada. */
+  clicks: { sent: number; clicked: number } | null;
   lastSentAt: string | null;
   isActive: boolean;
   mediaPermalink: string | null;
   mediaShortcode: string | null;
 };
 
-type SortKey = 'palavra' | 'conta' | 'variacoes' | 'destino' | 'post' | 'enviadas' | 'ultimo' | 'ativo';
+type SortKey = 'palavra' | 'conta' | 'variacoes' | 'destino' | 'post' | 'enviadas' | 'cliques' | 'ultimo' | 'ativo';
 type SortDir = 'asc' | 'desc';
 
 function SortableHead({
@@ -64,7 +69,7 @@ export function KeywordsTable({ rows, showAccount }: { rows: KeywordRow[]; showA
     ));
   };
 
-  const prepared = useMemo(() => rows.map((r) => ({ ...r, dest: extractUrl(r.dmMessage) })), [rows]);
+  const prepared = useMemo(() => rows.map((r) => ({ ...r, dest: extractUrl(r.button ?? r.dmMessage) })), [rows]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -83,6 +88,7 @@ export function KeywordsTable({ rows, showAccount }: { rows: KeywordRow[]; showA
         case 'destino': return r.dest ? r.dest.display.toLowerCase() : '';
         case 'post': return r.mediaShortcode ? r.mediaShortcode.toLowerCase() : '';
         case 'enviadas': return r.timesSent;
+        case 'cliques': return r.clicks?.clicked ?? -1;
         case 'ultimo': return r.lastSentAt ? Date.parse(r.lastSentAt) : -Infinity;
         case 'ativo': return r.isActive ? 1 : 0;
       }
@@ -119,6 +125,7 @@ export function KeywordsTable({ rows, showAccount }: { rows: KeywordRow[]; showA
               <SortableHead label="Destino" sortKey="destino" sort={sort} onSort={handleSort} />
               <SortableHead label="Post" sortKey="post" sort={sort} onSort={handleSort} />
               <SortableHead label="Enviadas" sortKey="enviadas" sort={sort} onSort={handleSort} />
+              <SortableHead label="Cliques" sortKey="cliques" sort={sort} onSort={handleSort} />
               <SortableHead label="Último" sortKey="ultimo" sort={sort} onSort={handleSort} />
               <SortableHead label="Ativo" sortKey="ativo" sort={sort} onSort={handleSort} />
               <TableHead></TableHead>
@@ -144,6 +151,11 @@ export function KeywordsTable({ rows, showAccount }: { rows: KeywordRow[]; showA
                     : <span className="text-muted-foreground">Todos</span>}
                 </TableCell>
                 <TableCell className="tabular-nums">{r.timesSent}</TableCell>
+                <TableCell className="tabular-nums">
+                  {r.clicks
+                    ? <span title={`${r.clicks.clicked} de ${r.clicks.sent} mensagens com botões`}>{r.clicks.clicked} <span className="text-muted-foreground">({Math.round(r.clicks.clicked / r.clicks.sent * 100)}%)</span></span>
+                    : <span className="text-muted-foreground">-</span>}
+                </TableCell>
                 <TableCell className="text-muted-foreground">{r.lastSentAt ? formatDateTime(r.lastSentAt) : '-'}</TableCell>
                 <TableCell>
                   <form action={toggleActive.bind(null, r.id, !r.isActive)}>
@@ -152,17 +164,19 @@ export function KeywordsTable({ rows, showAccount }: { rows: KeywordRow[]; showA
                     </Badge>
                   </form>
                 </TableCell>
-                <TableCell className="text-right pr-4">
-                  <Link href={`/keywords/${r.id}`} className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground mr-3"><Pencil className="w-3.5 h-3.5" /> editar</Link>
-                  <form action={deleteKeyword.bind(null, r.id)} className="inline">
-                    <button type="submit" className="inline-flex items-center gap-1 text-destructive hover:underline"><Trash2 className="w-3.5 h-3.5" /> excluir</button>
-                  </form>
+                <TableCell className="pr-3">
+                  <div className="flex justify-end">
+                    <Button variant="ghost" size="icon-sm" nativeButton={false} aria-label={`Editar ${r.primaryTerm}`} title="Editar" render={<Link href={`/keywords/${r.id}`} />}><Pencil /></Button>
+                    <form action={deleteKeyword.bind(null, r.id)}>
+                      <Button type="submit" variant="ghost" size="icon-sm" aria-label={`Excluir ${r.primaryTerm}`} title="Excluir" className="text-destructive hover:text-destructive"><Trash2 /></Button>
+                    </form>
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
             {!visible.length && (
               <TableRow>
-                <TableCell colSpan={showAccount ? 9 : 8} className="px-4 py-8 text-center text-muted-foreground">
+                <TableCell colSpan={showAccount ? 10 : 9} className="px-4 py-8 text-center text-muted-foreground">
                   {rows.length ? 'Nenhuma keyword corresponde à busca' : 'Nenhuma keyword cadastrada'}
                 </TableCell>
               </TableRow>
