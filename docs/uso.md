@@ -26,6 +26,18 @@ A comparação ignora caixa, acentos latinos e pontuação. Se a única diferen�
 
 Em **Eventos**, confira o motivo antes de usar **Enviar mesmo assim**. A liberação manual autoriza o envio mesmo quando uma expressão reteve a mensagem. A autorização vale só para a regra original. Se ela tiver sido excluída, desativada ou deixar de corresponder, o evento termina em `no_match`. Verifique o texto atual da DM e o comentário público configurado. O intervalo entre envios continua valendo.
 
+## Botões e links
+
+Uma regra pode ter até três botões abaixo da mensagem, cada um com um texto de até 20 caracteres e um link `http` ou `https`. A Meta aceita 640 caracteres na mensagem com botões. Sem eles, o limite é de 1.000 bytes, cerca de 1.000 caracteres, e cada letra acentuada conta como dois. Uma regra antiga acima do limite precisa ser encurtada na próxima edição.
+
+Cada botão enviado recebe um endereço próprio na sua instalação, que registra o clique e abre o destino. Em **Palavras-chave**, a coluna **Cliques** mostra quantas mensagens com botões tiveram ao menos um clique e a proporção sobre as enviadas. Ao editar a regra, você vê o número de cada botão. Vários cliques na mesma mensagem contam uma pessoa. Se ela encaminhar o link, os cliques de quem recebeu entram na mesma conta. Robôs de prévia conhecidos ficam de fora.
+
+Ao mudar o destino de um botão, quem já recebeu a mensagem também passa a abrir o novo endereço. Retirar o botão ou excluir a regra não quebra os links enviados. Links escritos no texto da mensagem funcionam normalmente, sem contagem.
+
+Se a Meta recusar os botões em um envio, o ManoChat manda a mesma mensagem em texto, com os links no final.
+
+Escreva `{username}` na mensagem ou no comentário público para incluir o nome de usuário de quem vai receber. Se a Meta não informar o nome, o ManoChat retira o marcador e a vírgula que o acompanha.
+
 ## Com uma conta conectada
 
 Uma regra geral pode alcançar comentários em várias publicações e mensagens diretas. Para uma campanha específica, selecione **Uma publicação**, cole o endereço da publicação ou do reel, clique em **Conferir** e revise a legenda. O worker atualiza a lista na inicialização e a cada seis horas. Para antecipar, use `bash manage.sh media` no servidor.

@@ -34,7 +34,7 @@ Cada prazo é independente. No arquivo do ambiente, deixe a variável vazia ou a
 
 | Variável | O que pode ser apagado |
 | --- | --- |
-| `MANOCHAT_RETENTION_EVENTS_DAYS` | Eventos encerrados, contando da data mais recente entre recebimento e processamento. Pedidos pendentes, retidos para revisão ou em estado desconhecido ficam protegidos. |
+| `MANOCHAT_RETENTION_EVENTS_DAYS` | Eventos encerrados, contando da data mais recente entre recebimento e processamento. Pedidos pendentes, retidos para revisão ou em estado desconhecido ficam protegidos. Os links enviados continuam abrindo e a contagem de cliques permanece. |
 | `MANOCHAT_RETENTION_MODERATION_DAYS` | Decisões de moderação, contando da última ação de criação, ocultação ou reversão. Você perde o registro para desfazer a ação pelo painel. |
 | `MANOCHAT_RETENTION_DEDUP_DAYS` | Registros de envio, contando da data do envio. A mesma pessoa poderá receber outra vez o material. |
 | `MANOCHAT_RETENTION_AUTH_DAYS` | Tentativas de acesso, contando da data de cada tentativa. |
