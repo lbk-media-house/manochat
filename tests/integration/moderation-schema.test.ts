@@ -31,10 +31,10 @@ describe('moderated_media', () => {
     expect(row.accountId).toBe(accountId);
   });
 
-  it('media_id é chave primária - reativar o mesmo post é upsert, não erro', async () => {
+  it('conta e publicação formam a chave - reativar o mesmo post é upsert, não erro', async () => {
     await db.insert(moderatedMedia).values({ mediaId: 'media_1', accountId, enabled: false });
     await db.insert(moderatedMedia).values({ mediaId: 'media_1', accountId, enabled: true })
-      .onConflictDoUpdate({ target: moderatedMedia.mediaId, set: { enabled: true } });
+      .onConflictDoUpdate({ target: [moderatedMedia.accountId, moderatedMedia.mediaId], set: { enabled: true } });
     const rows = await db.select().from(moderatedMedia);
     expect(rows).toHaveLength(1);
     expect(rows[0].enabled).toBe(true);
@@ -54,7 +54,7 @@ describe('moderation_actions', () => {
     expect(rows[0].undoneAt).toBeNull();
   });
 
-  it('comment_id é único - o mesmo comentário nunca vira duas linhas', async () => {
+  it('comment_id é único por conta - o mesmo comentário nunca vira duas linhas', async () => {
     await db.insert(moderationActions).values({ accountId, mediaId: 'm', commentId: 'c1', verdict: 'ocultado' });
     await db.insert(moderationActions).values({ accountId, mediaId: 'm', commentId: 'c1', verdict: 'mantido' })
       .onConflictDoNothing();

@@ -65,7 +65,7 @@ export async function syncMedia() {
     for (const item of media.items) {
       const {id, ...fields} = item;
       await db.insert(igMedia).values({id, accountId:account.id, ...fields})
-        .onConflictDoUpdate({target:igMedia.id, set:{...fields, syncedAt:new Date()}});
+        .onConflictDoUpdate({target:[igMedia.accountId, igMedia.id], set:{...fields, syncedAt:new Date()}});
     }
     url = media.nextUrl;
   }

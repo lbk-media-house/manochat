@@ -1,6 +1,6 @@
 import { loginTypes } from '../ig/login';
 import { intentModes } from '../intent/types';
-import { pgEnum, pgTable, uuid, text, boolean, integer, timestamp, jsonb, uniqueIndex, index } from 'drizzle-orm/pg-core';
+import { pgEnum, pgTable, uuid, text, boolean, integer, timestamp, jsonb, uniqueIndex, unique, primaryKey, index } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 export const accounts = pgTable('accounts', {
@@ -10,6 +10,7 @@ export const accounts = pgTable('accounts', {
   igUsername: text('ig_username').notNull(),
   igAccessToken: text('ig_access_token').notNull(),
   tokenExpiresAt: timestamp('token_expires_at', { withTimezone: true }),
+  validatedAt: timestamp('validated_at', { withTimezone: true }),
   metaAppId: text('meta_app_id').notNull(),
   webhookVerifyToken: text('webhook_verify_token').notNull(),
   // null identifica instalações comuns. Uma lista vazia bloqueia todos os visitantes.
@@ -67,7 +68,7 @@ export const keywords = pgTable('keywords', {
 }));
 
 export const igMedia = pgTable('ig_media', {
-  id: text('id').primaryKey(),
+  id: text('id').notNull(),
   accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
   permalink: text('permalink').notNull(),
   shortcode: text('shortcode').notNull(),
@@ -76,6 +77,8 @@ export const igMedia = pgTable('ig_media', {
   postedAt: timestamp('posted_at', { withTimezone: true }),
   syncedAt: timestamp('synced_at', { withTimezone: true }).notNull().defaultNow()
 }, t => ({
+  // Uma publicação em colaboração pode pertencer a duas contas da instalação.
+  pk: primaryKey({ name: 'ig_media_account_id_id_pk', columns: [t.accountId, t.id] }),
   accountShortcode: index('ig_media_account_shortcode').on(t.accountId, t.shortcode),
   accountPosted: index('ig_media_account_posted').on(t.accountId, t.postedAt.desc())
 }));
@@ -147,11 +150,12 @@ export const settings = pgTable('settings', {
 });
 
 export const moderatedMedia = pgTable('moderated_media', {
-  mediaId: text('media_id').primaryKey(),
+  mediaId: text('media_id').notNull(),
   accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
   enabled: boolean('enabled').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 }, t => ({
+  pk: primaryKey({ name: 'moderated_media_account_id_media_id_pk', columns: [t.accountId, t.mediaId] }),
   accountEnabled: index('moderated_media_account_enabled').on(t.accountId).where(sql`enabled = true`)
 }));
 
@@ -159,7 +163,7 @@ export const moderationActions = pgTable('moderation_actions', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
   accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
   mediaId: text('media_id').notNull(),
-  commentId: text('comment_id').notNull().unique(),
+  commentId: text('comment_id').notNull(),
   fromUsername: text('from_username'),
   commentText: text('comment_text'),
 
@@ -170,6 +174,7 @@ export const moderationActions = pgTable('moderation_actions', {
   undoneAt: timestamp('undone_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 }, t => ({
+  accountComment: unique('moderation_actions_account_comment_unique').on(t.accountId, t.commentId),
   accountCreated: index('moderation_actions_account_created').on(t.accountId, t.createdAt.desc()),
   mediaCreated: index('moderation_actions_media_created').on(t.mediaId, t.createdAt.desc())
 }));

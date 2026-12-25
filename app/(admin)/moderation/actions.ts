@@ -29,7 +29,7 @@ export async function enableModeration(url: string): Promise<EnableResult> {
 
   await db.insert(moderatedMedia)
     .values({ mediaId: media.id, accountId: acc.id, enabled: true })
-    .onConflictDoUpdate({ target: moderatedMedia.mediaId, set: { enabled: true } });
+    .onConflictDoUpdate({ target: [moderatedMedia.accountId, moderatedMedia.mediaId], set: { enabled: true } });
 
   revalidatePath('/moderation');
   return { ok: true };
