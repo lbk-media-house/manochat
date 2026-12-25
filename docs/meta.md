@@ -30,7 +30,7 @@ Para testar só com visitantes autorizados, siga o [guia de homologação](teste
 
 Para testar em desenvolvimento, abra **Gerar tokens de acesso**. Convide a conta profissional como **Testador do Instagram** em **Funções** ou **Adicionar conta**. Entre com essa conta no Instagram pelo navegador. Aceite o convite do app correto em **Configurações > Permissões do site > Apps e sites > Convites de testador**. Volte ao painel e clique em **Gerar token** ao lado da conta. Confirme o login e guarde a credencial quando aparecer.
 
-Autorize só as contas que o ManoChat deve atender. O token do login unificado pode liberar várias, e a primeira instalação `live` cadastra **todas** elas. A homologação aceita uma única conta. No login direto, cada token libera uma conta. Ao trocar o token, confirme que ele foi emitido pelo mesmo app e inclui a mesma conta.
+Autorize só as contas que o ManoChat deve atender. O token do login unificado pode liberar várias, e a primeira instalação `live` cadastra **todas** elas. A homologação aceita uma única conta e recusa um token que alcance outras. No login direto, cada token libera uma conta. Ao trocar o token, confirme que ele foi emitido pelo mesmo app e inclui a mesma conta.
 
 | O instalador solicita | Onde obter |
 | --- | --- |
@@ -80,7 +80,7 @@ O comando consulta a identidade e envia um POST para `/{id-da-conta}/subscribed_
 
 * Faça um comentário de teste antes de ativar regras. Ele deve aparecer em **Eventos**, sem disparar resposta. O teste do painel da Meta pode usar um ID fictício, que o ManoChat ignora.
 * Em **Palavras-chave**, crie uma regra com um termo exclusivo e restrinja a uma publicação de teste. Deixe o campo de comentário público vazio. Aguarde a atualização das regras e peça a outro testador autorizado que comente o termo.
-* Confira **Eventos** e a caixa de entrada da conta de teste, inclusive solicitações de mensagem. A própria conta conectada é ignorada para evitar ciclos. Depois desative a regra de teste.
+* Confira **Eventos** e a caixa de entrada da conta de teste, inclusive solicitações de mensagem. Toda conta conectada é ignorada para evitar ciclos. Depois desative a regra de teste.
 
 | Sintoma | Confira |
 | --- | --- |

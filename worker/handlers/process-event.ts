@@ -33,7 +33,12 @@ export async function processEvent(eventId: string): Promise<void> {
     return;
   }
   const testing = acc.testVisitorIds !== null;
-  if (event.fromIgUserId === acc.igUserId) {
+  // Duas contas da instalação na mesma publicação não podem responder uma à outra.
+  const ours = await db.$count(accountsTable, and(eq(accountsTable.isActive, true), or(
+    eq(accountsTable.igUserId, event.fromIgUserId),
+    event.fromUsername ? sql`lower(${accountsTable.igUsername}) = lower(${event.fromUsername})` : undefined
+  )));
+  if (ours) {
     await db.update(eventsTable).set({ status: 'self_ignored', forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
     return;
   }

@@ -17,7 +17,8 @@ export async function GET() {
         from accounts where is_active and ig_user_id <> 'demo') as connected,
       exists(select 1 from accounts where ig_user_id='demo') as demo,
       not exists(select 1 from events where status='pending' and received_at < now()-interval '15 minutes') as current_queue,
-      (select count(*) from events where status='matched_failed' and processed_at > now()-interval '1 hour') < 3 as sending`);
+      (select count(*) from events e join accounts a on a.id = e.account_id and a.is_active
+        where e.status='matched_failed' and e.processed_at > now()-interval '1 hour') < 3 as sending`);
     ok = Boolean(health.worker && health.current_queue && health.sending && (process.env.MANOCHAT_MODE === 'demo'
       ? health.demo : connectedMode() && health.connected));
   } catch { /* Banco ainda não inicializado. */ }

@@ -46,16 +46,19 @@ export async function identifyAll(token: string): Promise<Owner[]> {
     next = result.data.paging?.next;
   }
   if (!found.size) throw invalidList();
+  // A homologação não guarda uma credencial que alcança outras contas.
+  if (process.env.MANOCHAT_MODE === 'test' && found.size > 1) throw severalAccounts();
   return [...found.values()];
 }
 
+const severalAccounts = () => new LoginConfigError('Autorize uma única conta profissional neste token.');
 const invalidList = () => new LoginConfigError('A Meta não informou uma lista válida de contas profissionais para este token.');
 
 export async function identify(token: string, expected?: string) {
   const found = await identifyAll(token);
   if (!expected) {
     // Nunca escolha a primeira de várias contas.
-    if (found.length > 1) throw new LoginConfigError('Autorize uma única conta profissional neste token.');
+    if (found.length > 1) throw severalAccounts();
     return found[0];
   }
   const account = found.find(item => item.user_id === expected);

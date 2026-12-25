@@ -6,7 +6,7 @@ import { bearerMatches } from '@/lib/api/bearer';
 import { keywordInput } from '@/lib/api/keyword-input';
 import { rateLimit } from '@/lib/api/rate-limit';
 import { extractIp } from '@/lib/auth-attempts';
-import { findMediaByUrl } from '@/lib/ig/find-media';
+import { belongsToOther, findMediaByUrl } from '@/lib/ig/find-media';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
     const media = await findMediaByUrl(acc.id, d.postUrl);
     if (!media) return json(400, { error: 'post_not_found' });
     mediaId = media.id;
-  }
+  } else if (await belongsToOther(acc.id, mediaId)) return json(400, { error: 'post_not_found' });
 
   const inserir = sql`
     insert into keywords (account_id, primary_term, variations, media_id, dm_message, reply_text, is_active, fuzzy_enabled)

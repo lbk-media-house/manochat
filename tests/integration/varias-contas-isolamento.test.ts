@@ -70,3 +70,12 @@ it('guarda a decisão, o estado e a legenda de cada conta para o mesmo comentár
   expect(actions.find(a => a.accountId === first)).toMatchObject({ verdict: 'ocultado', hiddenBy: 'ia' });
   expect(actions.find(a => a.accountId === second)).toMatchObject({ verdict: 'mantido', hiddenAt: null });
 });
+
+it.each([{ fromIgUserId: '101' }, { fromIgUserId: '42', fromUsername: 'Conta_101' }])('não responde a outra conta da mesma instalação, caso %#', async author => {
+  const [event] = await db.insert(events).values({
+    accountId: second, eventType: 'comment', status: 'pending', metaObjectId: media, metaEventId: comment, rawText: 'guia', rawPayload: {}, ...author
+  }).returning();
+  await processEvent(event.id);
+  expect((await db.select().from(events).where(eq(events.id, event.id)))[0].status).toBe('self_ignored');
+  expect(sendDmToCommenter).not.toHaveBeenCalled();
+});

@@ -83,7 +83,7 @@ it('a API exige a conta quando há mais de uma, em vez de escolher', async () =>
   expect(await db.select().from(keywords)).toMatchObject([{ accountId: first }]);
 });
 
-it.each([['202', 201], ['segunda_conta', 201], ['@Segunda_Conta', 201], [' segunda_conta ', 201], ['outra', 400], ['', 400], [202, 400], ['a'.repeat(65), 400]])(
+it.each([['202', 201], ['segunda_conta', 201], ['@Segunda_Conta', 201], [' segunda_conta ', 201], ['outra', 400], ['', 400], [202, 400], ['a'.repeat(65), 400], ['@', 400]])(
   'a API reconhece a conta por usuário ou ID, caso %j', async (account, status) => {
     const result = await post({ primaryTerm: 'guia', dmMessage: 'Mensagem', account });
     expect(result.status).toBe(status);
@@ -106,4 +106,16 @@ it('a API recusa a publicação de outra conta e mantém a mesma palavra separad
   const rows = await db.select().from(keywords);
   expect(rows.find(row => row.accountId === first)?.dmMessage).toBe('Mensagem');
   expect(rows.find(row => row.accountId === second)?.dmMessage).toBe('Nova');
+});
+
+it('recusa uma publicação que só existe em outra conta e aceita a que ainda não foi lida', async () => {
+  for (const mediaId of ['media_Exclusivo01']) {
+    await expect(createKeyword({ ...rule, accountId: second, mediaId })).rejects.toThrow();
+    expect(await post({ primaryTerm: 'guia', dmMessage: 'Mensagem', account: '202', mediaId })).toEqual({ status: 400, body: { error: 'post_not_found' } });
+  }
+  await createKeyword({ ...rule, accountId: second, mediaId: 'media_Colab000001' });
+  const [{ id }] = await db.select().from(keywords);
+  await expect(updateKeyword(id, { ...rule, mediaId: 'media_Exclusivo01' })).rejects.toThrow();
+  await updateKeyword(id, { ...rule, mediaId: 'ainda_nao_lida' });
+  expect(await db.select().from(keywords)).toMatchObject([{ accountId: second, mediaId: 'ainda_nao_lida' }]);
 });

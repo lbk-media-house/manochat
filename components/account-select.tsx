@@ -15,15 +15,15 @@ function AccountOptions({ items }: { items: { label: string; value: string }[] }
   </SelectContent>;
 }
 
-export function AccountField({ accounts, value, onChange }: {
-  accounts: AccountOption[]; value: string; onChange: (id: string) => void;
+export function AccountField({ accounts, value, onChange, disabled }: {
+  accounts: AccountOption[]; value: string; onChange: (id: string) => void; disabled?: boolean;
 }) {
   if (accounts.length < 2) return null;
   const items = accounts.map(option);
   return (
     <div className="space-y-1.5">
       <Label id="account-label">Conta do Instagram</Label>
-      <Select items={items} value={value || null} onValueChange={id => onChange(id ?? '')}>
+      <Select items={items} disabled={disabled} value={value || null} onValueChange={id => onChange(id ?? '')}>
         <SelectTrigger aria-labelledby="account-label" className="w-full">
           <SelectValue placeholder="Escolha a conta" />
         </SelectTrigger>

@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { connectedMode, inviteHash, matchingInstallation, visitorId } from '@/lib/test-visitors';
 import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { identifyAll, subscribeAccount } from '@/lib/ig/connection';
+import { identifyAll, subscribeAccount, type Owner } from '@/lib/ig/connection';
 import { decrypt, encrypt } from '@/lib/crypto';
 import { getBoss, QUEUE_SYNC_MEDIA } from '@/lib/queue/boss';
 import { logger } from '@/lib/logger';
@@ -52,12 +52,12 @@ export async function rotateToken(accountId: string, newToken: string) {
   }
   await db.transaction(async tx => {
     for (const { id, igUserId, igAccessToken } of replaced) {
-      await tx.update(accounts).set({
+      const saved = await tx.update(accounts).set({
         igAccessToken: encrypt(newToken.trim()), igUsername: names.get(igUserId)!, isActive: true,
         tokenExpiresAt: null, validatedAt: new Date(), updatedAt: new Date()
-      }).where(and(eq(accounts.id, id),
-        // Só a conta escolhida pode ser reativada. Uma vizinha desconectada nesse intervalo fica como está.
-        id === acc.id ? undefined : eq(accounts.igAccessToken, igAccessToken)));
+      // Desconectar troca o token guardado. O que foi feito durante a consulta à Meta tem precedência.
+      }).where(and(eq(accounts.id, id), eq(accounts.igAccessToken, igAccessToken))).returning({ id: accounts.id });
+      if (id === acc.id && !saved.length) throw new Error('A conta mudou durante a troca. Tente de novo.');
     }
   });
   revalidatePath('/', 'layout');
@@ -86,6 +86,25 @@ export async function findAccounts(token: unknown) {
   return access.owners.map(owner => ({ id: owner.user_id, username: owner.username, connected: known.has(owner.user_id) }));
 }
 
+async function addAccounts(owners: Owner[], token: string) {
+  try {
+    return await db.transaction(async tx => {
+      const [base] = await tx.select().from(accounts).orderBy(asc(accounts.createdAt), asc(accounts.id)).limit(1);
+      if (!base || !matchingInstallation(base)) return [];
+      const rows = await tx.insert(accounts).values(owners.map(owner => ({
+        igLogin: base.igLogin, metaAppId: base.metaAppId, webhookVerifyToken: base.webhookVerifyToken,
+        igUserId: owner.user_id, igUsername: owner.username, igAccessToken: encrypt(token), validatedAt: new Date()
+      }))).onConflictDoNothing({ target: accounts.igUserId }).returning();
+      if (rows.length) await tx.insert(settings).values(rows.map(row => ({ accountId: row.id })));
+      return rows;
+    });
+  } catch {
+    // O erro do banco traz os valores da consulta, inclusive o verificador do webhook.
+    logger.error('Falha ao gravar as contas conectadas');
+    return null;
+  }
+}
+
 export async function connectAccounts(token: unknown, ids: unknown) {
   await requireAuth();
   const chosen = chosenIds.safeParse(ids);
@@ -94,16 +113,8 @@ export async function connectAccounts(token: unknown, ids: unknown) {
   const owners = access.owners.filter(owner => chosen.data.includes(owner.user_id));
   if (owners.length !== new Set(chosen.data).size) return null;
 
-  const added = await db.transaction(async tx => {
-    const [base] = await tx.select().from(accounts).orderBy(asc(accounts.createdAt), asc(accounts.id)).limit(1);
-    if (!base || !matchingInstallation(base)) return [];
-    const rows = await tx.insert(accounts).values(owners.map(owner => ({
-      igLogin: base.igLogin, metaAppId: base.metaAppId, webhookVerifyToken: base.webhookVerifyToken,
-      igUserId: owner.user_id, igUsername: owner.username, igAccessToken: encrypt(access.token), validatedAt: new Date()
-    }))).onConflictDoNothing({ target: accounts.igUserId }).returning();
-    if (rows.length) await tx.insert(settings).values(rows.map(row => ({ accountId: row.id })));
-    return rows;
-  });
+  const added = await addAccounts(owners, access.token);
+  if (!added) return null;
 
   const unsubscribed: string[] = [];
   for (const account of added) {

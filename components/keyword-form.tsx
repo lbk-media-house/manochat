@@ -82,7 +82,7 @@ export function KeywordForm({ accounts, accountId: initialAccount, initial, onSu
   return (
     <Card className="max-w-2xl gap-0 p-6">
       <form onSubmit={submit} className="space-y-5">
-        {accounts && <AccountField accounts={accounts} value={accountId}
+        {accounts && <AccountField accounts={accounts} value={accountId} disabled={resolving}
           onChange={id => { setAccountId(id); setMedia(null); setMediaError(''); }} />}
         <div className="space-y-1.5">
           <Label htmlFor="kw-primary">Palavra principal</Label>

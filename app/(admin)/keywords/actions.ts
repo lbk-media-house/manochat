@@ -7,7 +7,7 @@ import { eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import { findMediaByUrl } from '@/lib/ig/find-media';
+import { belongsToOther, findMediaByUrl } from '@/lib/ig/find-media';
 
 const rule = z.object({
   intentMode: z.enum(intentModes).nullable(),
@@ -45,12 +45,17 @@ export async function resolveMedia(accountId: string, url: string) {
 
 export async function createKeyword(data: unknown) {
   await requireAuth();
-  await db.insert(keywords).values(newRule.parse(data));
+  const values = newRule.parse(data);
+  if (await belongsToOther(values.accountId, values.mediaId)) throw new Error('A publicação é de outra conta.');
+  await db.insert(keywords).values(values);
   revalidatePath('/keywords');
 }
 
 export async function updateKeyword(id: string, data: unknown) {
   await requireAuth();
-  await db.update(keywords).set({ ...rule.parse(data), updatedAt: new Date() }).where(eq(keywords.id, id));
+  const values = rule.parse(data);
+  const [current] = await db.select({ accountId: keywords.accountId }).from(keywords).where(eq(keywords.id, id));
+  if (!current || await belongsToOther(current.accountId, values.mediaId)) throw new Error('A publicação é de outra conta.');
+  await db.update(keywords).set({ ...values, updatedAt: new Date() }).where(eq(keywords.id, id));
   revalidatePath('/keywords');
 }

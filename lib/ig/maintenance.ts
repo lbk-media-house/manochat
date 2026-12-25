@@ -16,22 +16,27 @@ async function activeAccounts() {
 async function eachAccount<T>(rows: Account[], run: (account: Account) => Promise<T>) {
   const results: T[] = [];
   const failures: unknown[] = [];
-  for (const account of rows) {
+  for (const { id } of rows) {
     try {
-      results.push(await run(account));
+      // Atender as anteriores pode demorar. Quem foi desconectado nesse tempo fica de fora.
+      const [account] = await db.select().from(accounts).where(and(eq(accounts.id, id), eq(accounts.isActive, true)));
+      if (account) results.push(await run(account));
     } catch (error) {
       failures.push(error);
-      logger.warn({ accountId: account.id }, 'Falha na manutenção de uma conta');
+      logger.warn({ accountId: id }, 'Falha na manutenção de uma conta');
     }
   }
   if (failures.length) throw failures[0];
   return results;
 }
 
-async function eachConnected<T>(run: (account: Account, token: string) => Promise<T>, only?: string) {
+async function eachConnected(run: (account: Account, token: string) => Promise<void>, only?: string) {
   const rows = (await activeAccounts()).filter(account => !only || account.id === only);
   if (!rows.length) throw new Error('Conta indisponível');
-  return eachAccount(rows, async account => run(account, await validate(account)));
+  await eachAccount(rows, async account => {
+    const token = await validate(account);
+    if (token) await run(account, token);
+  });
 }
 
 const DAY_MS = 86400000;
@@ -69,12 +74,14 @@ async function renew(account: Account) {
   return saved.length === 1;
 }
 
+// ponytail: cada conta relê a lista do seu token. Guarde a lista por token no ciclo se dezenas de contas dividirem um só.
 async function validate(account: Account) {
   const token = decrypt(account.igAccessToken);
-  await identify(token, account.igUserId);
-  await db.update(accounts).set({ validatedAt: new Date() })
-    .where(and(eq(accounts.id, account.id), eq(accounts.igAccessToken, account.igAccessToken)));
-  return token;
+  // O nome escolhe a conta na API e no painel, então acompanha as mudanças feitas no Instagram.
+  const { username } = await identify(token, account.igUserId);
+  const saved = await db.update(accounts).set({ validatedAt: new Date(), igUsername: username })
+    .where(and(eq(accounts.id, account.id), eq(accounts.igAccessToken, account.igAccessToken))).returning({ id: accounts.id });
+  return saved.length ? token : null;
 }
 
 export async function validateAccounts() {

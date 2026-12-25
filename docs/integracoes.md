@@ -19,7 +19,7 @@ Exemplo de corpo que deixa a regra inativa para revisão no painel.
 }
 ```
 
-Informe `primaryTerm` e `dmMessage`. Sem `postUrl` ou `mediaId`, o termo é global. Para uma publicação conhecida, escolha só um desses dois campos. Se houver mais de uma conta conectada, informe em `account` o nome de usuário ou o ID profissional dela. A publicação precisa pertencer à mesma conta. `replyText` define o comentário público. Os padrões de `isActive` e `fuzzyEnabled` são verdadeiros.
+Informe `primaryTerm` e `dmMessage`. Sem `postUrl` ou `mediaId`, o termo é global. Para uma publicação conhecida, escolha só um desses dois campos. Se houver mais de uma conta conectada, informe em `account` o ID profissional ou o nome de usuário dela. Prefira o ID em automações, porque uma mudança de nome no Instagram pode levar até uma hora para chegar ao ManoChat. A publicação precisa pertencer à mesma conta. Um `mediaId` lido só em outra conta retorna `post_not_found`. `replyText` define o comentário público. Os padrões de `isActive` e `fuzzyEnabled` são verdadeiros.
 
 A chave de uma regra combina conta, termo e publicação. Por padrão a mesma chave atualiza o texto da DM, as variações, o comentário público e o estado ativo. Novas regras herdam o modo de envio da conta. O endpoint preserva a escolha do painel nas atualizações e rejeita o campo `intentMode`. Com `seExistir` igual a `recusar`, uma repetição idêntica retorna 200 e uma alteração conflitante retorna 409. A criação retorna 201. A resposta de sucesso inclui `id`, `primaryTerm` e `created`.
 

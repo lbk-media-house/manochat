@@ -139,3 +139,19 @@ it('no login direto, a troca vale só para a conta escolhida', async () => {
   await rotateToken((await read('101')).id, 'novo');
   expect(decrypt((await read('202')).igAccessToken)).toBe('mesmo');
 });
+
+it('respeita a desconexão feita enquanto o novo token era conferido', async () => {
+  const { id } = await read('101');
+  meta.mockImplementationOnce(async () => { await revokeToken(id); return Response.json({ data: assigned }); });
+  await expect(rotateToken(id, 'novo')).rejects.toThrow(/mudou durante a troca/);
+  expect(await read('101')).toMatchObject({ isActive: false });
+  expect(decrypt((await read('101')).igAccessToken)).toBe('REVOKED');
+  await rotateToken(id, 'novo');
+  expect(await read('101')).toMatchObject({ isActive: true });
+});
+
+it('uma falha do banco ao conectar não sai na resposta nem no erro', async () => {
+  vi.stubEnv('MASTER_KEY', 'invalida');
+  expect(await connectAccounts('compartilhado', ['202'])).toBeNull();
+  expect(await read('202')).toBeUndefined();
+});

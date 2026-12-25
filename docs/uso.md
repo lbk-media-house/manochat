@@ -44,6 +44,8 @@ Com mais de uma conta conectada, a **Visão geral**, as **Palavras-chave**, os *
 
 Cada palavra-chave pertence a uma conta e não muda de dono depois de salva. Para usar a mesma palavra em duas contas, crie uma regra em cada. Em **Configurações**, clique no nome da conta na lista para ver o acesso e ajustar o comportamento dela. O segundo fator protege o acesso ao painel inteiro.
 
+Comentários e mensagens de uma conta conectada não acionam as regras das outras. Isso evita que duas contas respondam uma à outra em uma publicação em colaboração. Esses eventos aparecem como `self_ignored`. Para testar uma regra, use uma conta que não esteja conectada.
+
 **Desconectar localmente** interrompe os envios da conta escolhida e preserva o histórico e as regras. As outras continuam funcionando. Para conectar uma nova, siga o [guia da Meta](meta.md#8-inclua-outras-contas).
 
 ## Conferir uma instalação restaurada

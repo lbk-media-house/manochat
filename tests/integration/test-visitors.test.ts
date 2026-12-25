@@ -34,7 +34,7 @@ const read = () => db.select().from(events);
 const message = (mid: string, id = visitor, text = 'guia', recipient = owner) =>
   ({ timestamp: Date.now(), sender: { id }, recipient: { id: recipient }, message: { mid, text } });
 const comment = (id: string, sender = visitor) =>
-  ({ field: 'comments', value: { id, media: { id: '101' }, text: 'guia', from: { id: sender, username: 'exemplo' } } });
+  ({ field: 'comments', value: { id, media: { id: '101' }, text: 'guia', from: { id: sender, username: 'visitante' } } });
 async function post(messaging: unknown[], changes: unknown[] = [], id = owner, time: number | null = Date.now()) {
   const body = JSON.stringify({ object: 'instagram', entry: [{ id, time: time ?? undefined, messaging, changes }] });
   const signature = 'sha256=' + createHmac('sha256', secret.toString('hex')).update(body).digest('hex');

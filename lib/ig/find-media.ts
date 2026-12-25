@@ -16,3 +16,10 @@ export async function findMediaByUrl(accountId: string, url: string) {
 
   return media ?? null;
 }
+
+/** Uma publicação ainda não lida é aceita. Já a que só existe em outra conta deixaria a regra sem efeito. */
+export async function belongsToOther(accountId: string, mediaId: string | null) {
+  if (!mediaId) return false;
+  const owners = await db.select({ accountId: igMedia.accountId }).from(igMedia).where(eq(igMedia.id, mediaId));
+  return owners.length > 0 && !owners.some(owner => owner.accountId === accountId);
+}

@@ -89,6 +89,7 @@ it.each([{}, {message_id: ''}, {message_id: 123}, {message_id: '  '}, {success: 
 );
 
 it('lista todas as contas autorizadas, seguindo as páginas da Meta', async () => {
+  vi.stubEnv('MANOCHAT_MODE','live');
   const next = root + 'me/assigned_instagram_accounts?fields=id,username&after=2&access_token=vazaria';
   request.mockResolvedValueOnce(Response.json({data:[owner,{id:'100',username:'outra'}],paging:{next}}))
     .mockResolvedValueOnce(Response.json({data:[{id:'101',username:'terceira'}],paging:{previous:root}}));
@@ -98,6 +99,7 @@ it('lista todas as contas autorizadas, seguindo as páginas da Meta', async () =
 });
 
 it('acha a conta esperada entre várias e exige uma só quando ninguém escolheu', async () => {
+  vi.stubEnv('MANOCHAT_MODE','live');
   request.mockImplementation(async () => Response.json({data:[{id:'100',username:'outra'},owner]}));
   expect(await identify('synthetic',id)).toEqual({user_id:id,username:'exemplo'});
   await expect(identify('synthetic','999')).rejects.toThrow(/outra conta/);
@@ -113,4 +115,11 @@ it('para de seguir páginas que não terminam e recusa conta repetida entre elas
   request.mockReset().mockResolvedValueOnce(Response.json({data:[owner],paging:{next:root + 'me/assigned_instagram_accounts?after=1'}}))
     .mockResolvedValueOnce(Response.json({data:[owner]}));
   await expect(identifyAll('synthetic')).rejects.toThrow();
+});
+
+it('na homologação, recusa um token que alcança outras contas mesmo com a esperada na lista', async () => {
+  vi.stubEnv('MANOCHAT_MODE','test');
+  request.mockImplementation(async () => Response.json({data:[owner,{id:'100',username:'outra'}]}));
+  await expect(identifyAll('synthetic')).rejects.toThrow(/única conta/);
+  await expect(identify('synthetic',id)).rejects.toThrow(/única conta/);
 });
