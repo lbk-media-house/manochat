@@ -6,6 +6,7 @@ const problems: Record<string, string> = {
   cancelled: 'O login foi cancelado no Instagram. Nada mudou.',
   expired: 'Este login não vale mais. Comece de novo por aqui.',
   failed: 'A Meta não confirmou o login. Confira a URL de retorno e as permissões do app.',
+  permissions: 'Faltou autorizar mensagens ou comentários. Entre de novo e mantenha as duas permissões.',
   other: 'O login foi feito com outra conta. Entre com a conta mostrada nesta página.'
 };
 

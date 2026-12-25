@@ -66,7 +66,7 @@ export async function startLogin(accountId: string | null) {
   if (!id || !email || !z.string().uuid().nullable().safeParse(accountId).success) throw new Error('Login indisponível');
   const [base] = await db.select().from(accounts).where(accountId ? eq(accounts.id, accountId) : undefined).limit(1);
   if (!base || !matchingInstallation(base)) throw new Error('Login indisponível');
-  const { state, cookie } = createLogin(email, accountId);
+  const { state, cookie } = createLogin(email, accountId ? base : null);
   (await cookies()).set(LOGIN_COOKIE, cookie, {
     httpOnly: true, secure: panelUrl('/').protocol === 'https:', sameSite: 'lax', path: CALLBACK_PATH, maxAge: LOGIN_SECONDS
   });

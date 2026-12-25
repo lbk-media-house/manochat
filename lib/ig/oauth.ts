@@ -1,4 +1,5 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import type { Account } from '@/lib/db';
 import { z } from 'zod';
 import { decrypt, encrypt } from '@/lib/crypto';
 import { longLived } from './connection';
@@ -19,12 +20,16 @@ export function loginId() {
 
 export const panelUrl = (path: string) => new URL(path, process.env.NEXTAUTH_URL);
 
-const pending = z.object({ state: z.string(), email: z.string(), accountId: z.string().uuid().nullable(), until: z.number() });
+const pending = z.object({ state: z.string(), email: z.string(), account: z.object({ id: z.string().uuid(), access: z.string() }).nullable(), until: z.number() });
+
+/** Marca do acesso guardado. Muda quando a conta é desconectada ou recebe outro token. */
+export const accessMark = (account: Account) => createHash('sha256').update(account.igAccessToken).digest('base64url');
 
 /** Prende o pedido ao navegador e à sessão de quem clicou. A cifra impede que um subdomínio forje o cookie. */
-export function createLogin(email: string, accountId: string | null) {
+export function createLogin(email: string, origin: Account | null) {
   const state = randomBytes(32).toString('base64url');
-  return { state, cookie: encrypt(JSON.stringify({ state, email, accountId, until: Date.now() + LOGIN_SECONDS * 1000 })) };
+  const account = origin && { id: origin.id, access: accessMark(origin) };
+  return { state, cookie: encrypt(JSON.stringify({ state, email, account, until: Date.now() + LOGIN_SECONDS * 1000 })) };
 }
 
 export function readLogin(cookie: string | undefined, state: string | null, email: string) {
@@ -50,8 +55,12 @@ export function authorizationUrl(id: string, appId: string, state: string) {
 }
 
 const access = longLived.pick({ access_token: true });
-const direct = z.union([z.object({ data: z.tuple([access]) }).transform(body => body.data[0]), access]);
-const unifiedAccess = access.extend({ expires_in: z.number().int().positive().optional().catch(undefined) });
+const granted = access.extend({ permissions: z.union([z.string(), z.array(z.string())]).optional() });
+const direct = z.union([z.object({ data: z.tuple([granted]) }).transform(body => body.data[0]), granted]);
+// Sem validade ou com zero, o token não vence.
+const unifiedAccess = access.extend({ expires_in: z.union([z.literal(0), longLived.shape.expires_in]).optional() });
+
+export class MissingPermission extends Error {}
 
 /** Troca o código pelo token que será guardado. Nunca propague a URL ou o erro original, que contêm o segredo do app. */
 export async function exchangeCode(code: string, id: string, appId: string) {
@@ -64,11 +73,14 @@ export async function exchangeCode(code: string, id: string, appId: string) {
     } else {
       const body = new URLSearchParams({ client_id: id, client_secret: secret, grant_type: 'authorization_code', redirect_uri, code });
       const short = direct.parse(await request('https://api.instagram.com/oauth/access_token', {}, body));
+      const permissions = short.permissions === undefined ? null : String(short.permissions).split(',');
+      if (permissions && !['messages', 'comments'].every(name => permissions.includes('instagram_business_manage_' + name))) throw new MissingPermission();
       result = longLived.parse(await request('https://graph.instagram.com/access_token',
         { grant_type: 'ig_exchange_token', client_secret: secret, access_token: short.access_token }));
     }
     return { token: result.access_token, expiresAt: result.expires_in ? new Date(Date.now() + result.expires_in * 1000) : null };
-  } catch {
+  } catch (error) {
+    if (error instanceof MissingPermission) throw error;
     throw new Error('A Meta não confirmou o login.');
   }
 }

@@ -20,12 +20,15 @@ const CALLBACK = 'https://chat.example.org/api/instagram/callback';
 let owners: { id: string; username: string }[];
 let refused: string[];
 let exchange: () => Response;
+let granted: unknown;
+let during: () => Promise<unknown>;
 const calls: { url: URL; init?: RequestInit }[] = [];
 const meta = vi.fn(async (input: URL | string, init?: RequestInit) => {
   const url = new URL(input);
   calls.push({ url, init });
   if (url.pathname.endsWith('/access_token')) {
     if (url.searchParams.get('grant_type') === 'ig_exchange_token') return Response.json({ access_token: 'longo', token_type: 'bearer', expires_in: 5183944 });
+    await during();
     return exchange();
   }
   if (url.pathname.endsWith('/subscribed_apps')) return Response.json(refused.includes(url.pathname.split('/')[2]) ? {} : { success: true });
@@ -44,6 +47,8 @@ beforeEach(async () => {
   jar.set.mockReset();
   calls.length = 0;
   refused = [];
+  granted = 'instagram_business_basic,instagram_business_manage_messages,instagram_business_manage_comments';
+  during = async () => {};
   await use('instagram');
 });
 afterEach(async () => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.useRealTimers(); await db.delete(accounts); });
@@ -53,7 +58,7 @@ async function use(login: 'instagram' | 'unified') {
   vi.stubEnv('INSTAGRAM_APP_ID', login === 'instagram' ? '777' : '');
   vi.stubEnv('META_LOGIN_CONFIG_ID', login === 'unified' ? '888' : '');
   owners = [{ id: '202', username: 'segunda' }];
-  exchange = () => Response.json(login === 'instagram' ? { data: [{ access_token: 'curto', user_id: '202', permissions: 'x' }] } : { access_token: 'unificado', token_type: 'bearer' });
+  exchange = () => Response.json(login === 'instagram' ? { data: [{ access_token: 'curto', user_id: '202', permissions: granted }] } : { access_token: 'unificado', token_type: 'bearer' });
   await db.delete(accounts);
   await db.insert(accounts).values({ igLogin: login, igUserId: '101', igUsername: 'primeira', igAccessToken: encrypt('inicial'), metaAppId: '10002', webhookVerifyToken: 'verificador' });
 }
@@ -170,6 +175,72 @@ it('ao reconectar no unificado, não inclui outras contas da mesma autorização
   expect((await back({ code: 'codigo', state }, cookie)).location!.searchParams.get('connection')).toBe('ok');
   expect(await db.$count(accounts)).toBe(1);
   expect(decrypt((await read('101')).igAccessToken)).toBe('unificado');
+});
+
+it('o que mudou na conta durante o login tem precedência', async () => {
+  owners = [{ id: '101', username: 'primeira' }];
+  const { id } = await read('101');
+  const disconnect = () => db.update(accounts).set({ isActive: false, igAccessToken: encrypt('REVOKED') });
+  const beforeReturn = await start(id);
+  await disconnect();
+  expect((await back({ code: 'c', state: beforeReturn.state }, beforeReturn.cookie)).location!.searchParams.get('connection')).toBe('expired');
+  expect(meta).not.toHaveBeenCalled();
+  for (const accountId of [id, null]) {
+    await db.update(accounts).set({ isActive: true, igAccessToken: encrypt('inicial') });
+    during = disconnect;
+    const { cookie, state } = await start(accountId);
+    const { location } = await back({ code: 'c', state }, cookie);
+    expect([location!.searchParams.get('connection'), location!.searchParams.get('login')]).toContain('failed');
+    expect(await read('101')).toMatchObject({ isActive: false });
+    expect(decrypt((await read('101')).igAccessToken)).toBe('REVOKED');
+  }
+  await db.update(accounts).set({ isActive: true, igAccessToken: encrypt('inicial') });
+  during = () => db.update(accounts).set({ igAccessToken: encrypt('colado') });
+  const { cookie, state } = await start(id);
+  await back({ code: 'c', state }, cookie);
+  expect(decrypt((await read('101')).igAccessToken)).toBe('colado');
+});
+
+it('reconectar uma conta só troca o token de quem dividia a credencial com ela', async () => {
+  await use('unified');
+  const base = { igLogin: 'unified' as const, metaAppId: '10002', webhookVerifyToken: 'verificador' };
+  await db.insert(accounts).values([{ ...base, igUserId: '202', igUsername: 'propria', igAccessToken: encrypt('proprio') }, { ...base, igUserId: '303', igUsername: 'dividida', igAccessToken: encrypt('inicial') }]);
+  owners = [{ id: '202', username: 'propria' }, { id: '303', username: 'dividida' }, { id: '101', username: 'primeira' }];
+  refused = ['303'];
+  const { id } = await read('101');
+  const { cookie, state } = await start(id);
+  const { location } = await back({ code: 'c', state }, cookie);
+  expect(location!.searchParams.get('account')).toBe(id);
+  expect(location!.searchParams.get('connection')).toBe('ok');
+  expect(await Promise.all(['101', '202', '303'].map(async owner => decrypt((await read(owner)).igAccessToken)))).toEqual(['unificado', 'proprio', 'unificado']);
+});
+
+it('recusa autorização sem mensagens ou comentários e validade curta, e mantém o acesso atual', async () => {
+  owners = [{ id: '101', username: 'primeira' }];
+  const { id } = await read('101');
+  for (granted of ['instagram_business_basic', 'instagram_business_basic,instagram_business_manage_messages', ['instagram_business_manage_comments'], '']) {
+    const { cookie, state } = await start(id);
+    expect((await back({ code: 'c', state }, cookie)).location!.searchParams.get('connection')).toBe('permissions');
+  }
+  expect(decrypt((await read('101')).igAccessToken)).toBe('inicial');
+  granted = ['instagram_business_manage_comments', 'instagram_business_manage_messages'];
+  const listed = await start(id);
+  expect((await back({ code: 'c', state: listed.state }, listed.cookie)).location!.searchParams.get('connection')).toBe('ok');
+
+  await use('unified');
+  owners = [{ id: '101', username: 'primeira' }];
+  for (const [expires_in, login] of [[3600, 'failed'], [-1, 'failed'], ['5183944', 'failed'], [0, null], [5183944, null]] as const) {
+    exchange = () => Response.json({ access_token: 'unificado', expires_in });
+    const { cookie, state } = await start();
+    expect((await back({ code: 'c', state }, cookie)).location!.searchParams.get('login')).toBe(login);
+  }
+  expect((await read('101')).tokenExpiresAt).not.toBeNull();
+});
+
+it('uma volta inválida não derruba o login em andamento', async () => {
+  const { cookie, state } = await start();
+  expect((await back({ code: 'c', state: 'outro' }, cookie)).clears).toBe('');
+  expect((await back({ code: 'c', state }, cookie)).location!.searchParams.get('connection')).toBe('new');
 });
 
 it('recusa volta sem pedido, de outra pessoa, vencida, trocada ou forjada, sem consultar a Meta', async () => {

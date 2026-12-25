@@ -1,6 +1,6 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { accounts, db, settings, type Account } from '@/lib/db';
-import { encrypt } from '@/lib/crypto';
+import { decrypt, encrypt } from '@/lib/crypto';
 import { logger } from '@/lib/logger';
 import { getBoss, QUEUE_SYNC_MEDIA } from '@/lib/queue/boss';
 import { matchingInstallation } from '@/lib/test-visitors';
@@ -66,12 +66,18 @@ export async function subscribed(accountId: string, igUserId: string, token: str
   }
 }
 
-/** Grava o que foi autorizado no login. Uma conta desconectada só volta se o login partiu dela. */
-export async function connectOwners(owners: Owner[], token: string, expiresAt: Date | null, accountId: string | null) {
+/**
+ * Grava o que foi autorizado no login. Uma conta desconectada só volta se o login partiu dela.
+ * `before` são as contas lidas antes da consulta à Meta, para não desfazer o que mudou nesse intervalo.
+ */
+export async function connectOwners(before: Account[], owners: Owner[], token: string, expiresAt: Date | null, accountId: string | null) {
   const authorized = new Map(owners.map(owner => [owner.user_id, owner]));
-  const known = (await db.select().from(accounts)).filter(row => matchingInstallation(row) && authorized.has(row.igUserId));
-  if (accountId && !known.some(row => row.id === accountId)) return null;
-  const renewed = await replaceToken(known.filter(row => row.isActive || row.id === accountId), owners, token, expiresAt, accountId ?? undefined);
+  const known = before.filter(row => matchingInstallation(row) && authorized.has(row.igUserId));
+  const origin = known.find(row => row.id === accountId);
+  if (accountId && !origin) return null;
+  // Ao reconectar uma conta, as outras só mudam se dividiam a credencial com ela.
+  const included = (row: Account) => row === origin || (row.isActive && (!origin || decrypt(row.igAccessToken) === decrypt(origin.igAccessToken)));
+  const renewed = await replaceToken(known.filter(included), owners, token, expiresAt, accountId ?? undefined);
   const taken = new Set(known.map(row => row.igUserId));
   const added = accountId ? [] : await addAccounts(owners.filter(owner => !taken.has(owner.user_id)), token, expiresAt);
   if (!added) throw new Error('As contas não foram gravadas.');

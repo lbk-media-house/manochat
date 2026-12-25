@@ -135,12 +135,13 @@ Com o login ativo, **Conectar contas** mostra **Entrar com o Instagram**. A pess
 
 No login direto, o painel pede as quatro permissões da etapa 2, inclusive a de métricas. Inclua todas no app. O token recebido vale 60 dias, e o painel já mostra a validade. No login unificado, as permissões vêm da configuração.
 
-As contas autorizadas que ainda não estão no painel são incluídas sem regras. As ativas recebem o novo token. Uma conta desconectada continua desconectada, mesmo que apareça na autorização. Para religá-la, abra a conta em **Configurações** e use **Reconectar com o Instagram**.
+Em **Conectar contas**, as contas autorizadas que ainda não estão no painel são incluídas sem regras e as ativas recebem o novo token. No login unificado, a configuração precisa incluir as permissões usadas por todas elas. Em **Reconectar com o Instagram**, mudam a conta aberta e as que dividiam o token anterior com ela. Uma conta desconectada continua desconectada, mesmo que apareça na autorização. Para religá-la, abra a conta em **Configurações** e use **Reconectar com o Instagram**.
 
 | Aviso no painel | Confira |
 | --- | --- |
 | **Este login não vale mais** | O pedido dura dez minutos, vale uma vez e precisa terminar no mesmo navegador e na mesma sessão |
 | **A Meta não confirmou o login** | URL de retorno idêntica, ID da tabela acima e segredo do mesmo app |
+| **Faltou autorizar mensagens ou comentários** | As permissões do app e as opções marcadas na tela da Meta |
 | **O login foi feito com outra conta** | Saia do Instagram no navegador e entre com a conta mostrada |
 
 ## Antes de operar com público real
