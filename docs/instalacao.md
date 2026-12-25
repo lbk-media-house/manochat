@@ -74,7 +74,7 @@ Para a conta conectada, use `.env.live` no comando de parada e `bash install.sh 
 | Porta ocupada | Antes de repetir o instalador, edite `PORT` no arquivo gerado. Em demonstração, ajuste também a porta em `NEXTAUTH_URL` e no navegador. No modo conectado, ajuste o destino do proxy. |
 | Cadastro falhou | Confira `docker compose --env-file .env.demo logs --tail 40 setup`. Em modo conectado use `.env.live`. Verifique os campos e o acesso à Meta. Corrija o arquivo em um editor privado e repita o comando. |
 | Não consegue entrar | Use o endereço exato de `NEXTAUTH_URL`. Cinco tentativas inválidas em 15 minutos bloqueiam o e-mail. Espere 15 minutos sem novas tentativas. Confira o relógio para o segundo fator. |
-| Saúde retorna 503 | Veja `docker compose --env-file .env.demo logs --tail 40 web worker`. Confira o banco e o worker. No modo conectado confira também o token, os envios e a fila. |
+| Saúde retorna 503 | Abra o **Diagnóstico** pela **Visão geral**. Se o painel não abrir, veja `docker compose --env-file .env.demo logs --tail 40 web worker`. Confira o banco e o worker. No modo conectado confira também o token, os envios e a fila. |
 | A regra nova ainda não aparece | Confira se a regra está ativa e se vale para a publicação usada no teste. O worker consulta as regras ao processar cada evento novo. |
 | Perdi o arquivo de configuração | Restaure a cópia protegida junto do banco. Gerar outra chave mestra impede a leitura dos dados cifrados anteriormente. |
 

@@ -38,6 +38,12 @@ Se a Meta recusar os botões em um envio, o ManoChat manda a mesma mensagem em t
 
 Escreva `{username}` na mensagem ou no comentário público para incluir o nome de usuário de quem vai receber. Se a Meta não informar o nome, o ManoChat retira o marcador e a pontuação que o acompanha.
 
+## Visão geral e diagnóstico
+
+A **Visão geral** acompanha o caminho das mensagens nas últimas 24 horas ou em 7, 30 e 90 dias: quantas chegaram, quantas tinham uma palavra sua, quantas receberam resposta e quantas tiveram clique. O clique considera só as respostas com botões. **Retidos** mostra o que ainda aguarda revisão e quantos pedidos você liberou.
+
+Ao lado do título, um aviso informa se está **Tudo funcionando** ou se algo **Precisa de atenção**. Ele abre o **Diagnóstico**, que confere o processamento, a fila, os envios e o acesso de cada conta, com a causa e a data. A mesma página lista as falhas de envio dos últimos 7 dias.
+
 ## Resultados de uma regra
 
 Em **Palavras-chave**, abra a palavra para ver os resultados dos últimos 7, 30 ou 90 dias.

@@ -1,0 +1,40 @@
+import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { accounts, db, events } from '@/lib/db';
+import { connectedMode, matchingInstallation } from '@/lib/test-visitors';
+
+const MINUTE = 60_000;
+const within = (at: Date | null, minutes: number) => at !== null && at.getTime() > Date.now() - minutes * MINUTE;
+
+/** O que a verificação de saúde examina. A rota pública informa só `ok`, e o painel mostra as causas. */
+export async function readHealth() {
+  // O worker cria a tabela na primeira execução.
+  const beats = await db.execute(sql`select at from ops_heartbeat where name = 'worker'`).catch(() => []) as unknown as { at: string }[];
+  const at = beats.length ? new Date(beats[0].at) : null;
+  const [work] = await db.execute(sql`select
+    (select count(*)::int from events where status = 'pending' and received_at < now() - interval '15 minutes') as stuck,
+    (select count(*)::int from events e join accounts a on a.id = e.account_id and a.is_active
+      where e.status = 'matched_failed' and e.processed_at > now() - interval '1 hour') as failures`) as unknown as { stuck: number; failures: number }[];
+  const demo = process.env.MANOCHAT_MODE === 'demo';
+  const list = (await db.select().from(accounts).where(eq(accounts.isActive, true)).orderBy(accounts.createdAt))
+    .filter(account => (account.igUserId === 'demo') === demo)
+    .map(account => ({
+      id: account.id, igUsername: account.igUsername, expiresAt: account.tokenExpiresAt, validatedAt: account.validatedAt,
+      problem: demo ? null
+        : !matchingInstallation(account) ? 'mismatch' as const
+          : account.tokenExpiresAt && account.tokenExpiresAt.getTime() <= Date.now() ? 'expired' as const
+            : !within(account.validatedAt, 90) ? 'unconfirmed' as const : null
+    }));
+  const worker = { at, ok: within(at, 10) };
+  const queue = { stuck: work.stuck, ok: work.stuck === 0 };
+  const sending = { failures: work.failures, ok: work.failures < 3 };
+  return {
+    worker, queue, sending, accounts: list,
+    ok: worker.ok && queue.ok && sending.ok && (demo || connectedMode()) && list.length > 0 && list.every(account => !account.problem)
+  };
+}
+
+export const recentFailures = () => db.select({
+  id: events.id, at: events.processedAt, detail: events.statusDetail, account: accounts.igUsername
+}).from(events).innerJoin(accounts, eq(accounts.id, events.accountId))
+  .where(and(inArray(events.status, ['matched_failed', 'rate_limited']), gt(events.receivedAt, sql`now() - interval '7 days'`)))
+  .orderBy(desc(events.receivedAt)).limit(10);

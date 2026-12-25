@@ -1,36 +1,14 @@
 import { DayChart } from '@/components/day-chart';
+import { answered, Steps } from '@/components/steps';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import type { Counts, Results } from '@/lib/results';
+import type { Results } from '@/lib/results';
 
 const TOP = 10;
 const TYPES: Record<string, string> = { comment: 'Comentário', dm: 'Mensagem direta', story_reply: 'Resposta a story', mention: 'Menção' };
 
 const number = (value: number) => value.toLocaleString('pt-BR');
-const percent = (part: number, whole: number) => Math.round(part / whole * 100) + '%';
-const share = (part: number, whole: number) => whole ? ` (${percent(part, whole)})` : '';
-
-function Steps({ matched, sent, linked, clicked }: Counts) {
-  const steps = [
-    { label: 'Pedidos', value: matched, note: 'mensagens com a palavra' },
-    { label: 'Respostas enviadas', value: sent, note: matched ? percent(sent, matched) + ' dos pedidos' : null },
-    ...(linked ? [{ label: 'Com clique', value: clicked, note: percent(clicked, linked) + (linked === sent ? ' das respostas' : ` das ${number(linked)} com botões`) }] : [])
-  ];
-  return (
-    <dl className="space-y-4">
-      {steps.map(({ label, value, note }) => (
-        <div key={label} className="grid gap-x-4 gap-y-1.5 sm:grid-cols-[13rem_1fr] sm:items-center">
-          <dt><span className="font-medium">{label}</span>{note && <span className="block text-sm text-muted-foreground">{note}</span>}</dt>
-          <dd className="flex items-center gap-3">
-            {/* A escala desconta o espaço do número, para as barras manterem a proporção. */}
-            <span className="h-5 shrink-0 rounded-r-sm bg-chart-2" style={{ width: `calc((100% - 6rem) * ${value / matched})`, minWidth: value ? 2 : 0 }} />
-            <span className="shrink-0 text-2xl font-semibold tabular-nums">{number(value)}</span>
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
+const share = (part: number, whole: number) => whole ? ` (${Math.round(part / whole * 100)}%)` : '';
 
 /** Resultados de uma regra. Serve ao painel e ao relatório público, por isso não recebe dados de pessoas. */
 export function RuleResults({ results: { total, days, origins, buttons } }: { results: Results }) {
@@ -39,7 +17,7 @@ export function RuleResults({ results: { total, days, origins, buttons } }: { re
   if (total.linked) measures.push({ label: 'Com clique', unit: 'com clique', color: 'var(--chart-2)' });
   return (
     <>
-      <Card className="p-5"><Steps {...total} /></Card>
+      <Card className="p-5"><Steps steps={[{ label: 'Pedidos', value: total.matched, note: 'mensagens com a palavra' }, ...answered(total)]} /></Card>
 
       <Card className="gap-4 p-5">
         <h2 className="font-medium">Respostas por dia</h2>
