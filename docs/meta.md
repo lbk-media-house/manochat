@@ -87,6 +87,7 @@ O comando consulta a identidade e envia um POST para `/{id-da-conta}/subscribed_
 | A validação do webhook falhou | HTTPS válido, rota sem redirecionamento ou tela de login, verificador idêntico e serviço no modo conectado |
 | O GET passou, mas o POST retorna 403 | App Secret do app responsável pelo webhook, cabeçalho de assinatura e corpo sem alterações |
 | A conta está saudável e não há eventos | Funções dos testadores, acesso às mensagens no Instagram, permissões, campos do webhook e inscrição da conta na etapa 5 |
+| O comentário em um anúncio não recebeu a DM da publicação | No login unificado, a regra da publicação original vale para o anúncio. No login direto, o [exemplo de evento da Meta](https://developers.facebook.com/documentation/instagram-platform/webhooks/examples) não informa a publicação original. Use uma regra para todos os posts. |
 | A publicação não aparece | Execute `bash manage.sh media` e confira se a publicação pertence à conta conectada |
 | Envio sem confirmação | Se a resposta da Meta vier sem ID de mensagem válido, o painel registra uma falha. Confira a conversa antes de reenviar. |
 | Evento recebido sem envio | Motivo na linha do evento, palavra ativa, escopo da publicação, conversa em andamento, repetição e limites da Meta |

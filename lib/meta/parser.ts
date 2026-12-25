@@ -19,13 +19,16 @@ const fromSchema = z.object({
   username: z.string().optional()
 }).passthrough();
 
+// O login direto envia o comentário em `id`. O unificado usa `comment_id` e identifica a publicação original de um anúncio.
 const commentValueSchema = z.object({
   id: z.string().optional(),
+  comment_id: z.string().optional(),
   text: z.string().optional(),
   parent_id: z.string().optional(),
   from: fromSchema.optional(),
   media: z.object({
     id: z.string().optional(),
+    original_media_id: z.string().optional(),
     media_product_type: z.string().optional()
   }).passthrough().optional()
 }).passthrough();
@@ -71,14 +74,16 @@ const webhookSchema = z.object({
 });
 
 function slimComment(value: z.infer<typeof commentValueSchema>) {
+  const { id, original_media_id: original } = value.media ?? {};
   return {
     field: 'comments',
     value: {
-      id: value.id,
+      id: value.comment_id ?? value.id,
       text: value.text,
       parent_id: value.parent_id,
       from: value.from ? { id: value.from.id, username: value.from.username } : undefined,
-      media: value.media ? { id: value.media.id, media_product_type: value.media.media_product_type } : undefined
+      media: value.media ? { id: value.media.id, media_product_type: value.media.media_product_type } : undefined,
+      ad_media_id: original && id && original !== id ? id : undefined
     }
   };
 }
@@ -114,8 +119,8 @@ export function parseEvents(payload: unknown): ParsedEvent[] {
             accountIgUserId,
             eventType: 'comment',
             notificationTime: entry.time,
-            metaEventId: v.id ?? null,
-            metaObjectId: v.media?.id ?? null,
+            metaEventId: v.comment_id ?? v.id ?? null,
+            metaObjectId: v.media?.original_media_id ?? v.media?.id ?? null,
             fromIgUserId: v.from?.id ?? '',
             fromUsername: v.from?.username ?? null,
             rawText: v.text ?? null,

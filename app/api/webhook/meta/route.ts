@@ -72,6 +72,7 @@ export async function POST(req: NextRequest) {
       const active = new Map(rows.filter(matchingInstallation).map(a => [a.igUserId, a]));
       const values = [];
       for (const p of parsed) {
+        const { parent_id, ad_media_id } = (p.rawPayload as { value?: { parent_id?: string; ad_media_id?: string } }).value ?? {};
         const acc = active.get(p.accountIgUserId);
         if (!acc || !p.metaEventId || !p.fromIgUserId) continue;
         const status = incomingStatus(acc, p, receivedAt);
@@ -86,7 +87,7 @@ export async function POST(req: NextRequest) {
           rawText: status === 'test_identified' ? null : p.rawText,
           testRevision: acc.testVisitorIds === null ? null : acc.testRevision,
           status, processedAt: status === 'pending' ? null : new Date(),
-          rawPayload: (p.rawPayload as { value?: {parent_id?: string} })?.value?.parent_id ? { value: { parent_id: true } } : {}
+          rawPayload: parent_id || ad_media_id ? { value: { ...(parent_id && { parent_id: true }), ...(ad_media_id && { ad_media_id }) } } : {}
         });
       }
       const jobs: string[] = [];
