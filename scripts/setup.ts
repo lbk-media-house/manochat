@@ -2,11 +2,12 @@ import 'dotenv/config';
 import {z} from 'zod';
 import bcrypt from 'bcryptjs';
 import {sql} from 'drizzle-orm';
-import {db, accounts, users, settings, keywords} from '@/lib/db';
+import {db, accounts, accountDays, igMedia, users, settings, keywords} from '@/lib/db';
 import {encrypt, decrypt} from '@/lib/crypto';
 import {instagramLogin, LoginConfigError} from '@/lib/ig/login';
 import {identify, identifyAll, tokenRefreshEnabled, RefreshConfigError} from '@/lib/ig/connection';
 import {readRetention, RetentionConfigError} from '@/worker/retention';
+import {demoMetrics} from './demo-data';
 
 async function setup() {
   readRetention(process.env);
@@ -43,8 +44,13 @@ async function setup() {
         igUsername:identity.username, igAccessToken:encrypt(token!), tokenExpiresAt:null, validatedAt:new Date(),
         testVisitorIds:mode === 'test' ? [] : null, metaAppId:appId, webhookVerifyToken:verify}).returning();
       await tx.insert(settings).values({accountId:account.id});
-      if (demo) await tx.insert(keywords).values({accountId:account.id, primaryTerm:'guia',
-        dmMessage:'Seu guia de exemplo está em https://example.org/guia', fuzzyEnabled:false});
+      if (demo) {
+        await tx.insert(keywords).values({accountId:account.id, primaryTerm:'guia',
+          dmMessage:'Seu guia de exemplo está em https://example.org/guia', fuzzyEnabled:false});
+        const {media, days} = demoMetrics(account.id);
+        await tx.insert(igMedia).values(media);
+        await tx.insert(accountDays).values(days);
+      }
     }
     if (rows.some(row => row.webhookVerifyToken !== verify)) await tx.update(accounts).set({webhookVerifyToken:verify});
     await tx.execute(sql`create table if not exists ops_heartbeat (name text primary key, at timestamptz not null default now())`);

@@ -21,7 +21,9 @@ Para testar só com visitantes autorizados, siga o [guia de homologação](teste
 | Identificação e publicações | `instagram_basic` | `instagram_business_basic` |
 | Mensagens privadas | `instagram_manage_messages` | `instagram_business_manage_messages` |
 | Comentários | `instagram_manage_comments` | `instagram_business_manage_comments` |
+| Métricas, opcional | `instagram_manage_insights` | `instagram_business_manage_insights` |
 
+Sem a permissão de métricas, o painel ainda mostra seguidores, curtidas e comentários. As respostas funcionam do mesmo jeito.
 **Login unificado.** Na etapa **Configure seu app**, crie uma configuração a partir do modelo ou selecione uma compatível com o Login do Instagram. Abra **Prévia > Editar permissões**. Mantenha as duas primeiras permissões para testar DMs. Inclua comentários para o fluxo completo. Remova as permissões de anúncios e publicação de conteúdo. Deixe a conta de anúncios fora da autorização. A URL de redirecionamento serve para gerar um link de login OAuth. O ManoChat recebe o token manualmente e não oferece essa rota. Reserve a URL do webhook para a etapa 5. Veja o [guia da Meta para login unificado](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started).
 
 **Login direto.** Se o app já usa **Configuração da API com login do Instagram**, mantenha esse fluxo e suas permissões. Veja o [guia do login direto](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started). Se o painel indicar que a opção está indisponível para o novo app, escolha `unified`.
@@ -88,6 +90,7 @@ O comando consulta a identidade e envia um POST para `/{id-da-conta}/subscribed_
 | O GET passou, mas o POST retorna 403 | App Secret do app responsável pelo webhook, cabeçalho de assinatura e corpo sem alterações |
 | A conta está saudável e não há eventos | Funções dos testadores, acesso às mensagens no Instagram, permissões, campos do webhook e inscrição da conta na etapa 5 |
 | A publicação não aparece | Execute `bash manage.sh media` e confira se a publicação pertence à conta escolhida na regra |
+| **Métricas** avisa que o token não tem acesso | Inclua a permissão de métricas da etapa 2, gere outro token e use **Validar e conectar**. A leitura recomeça após a troca. |
 | Envio sem confirmação | Se a resposta da Meta vier sem ID de mensagem válido, o painel registra uma falha. Confira a conversa antes de reenviar. |
 | Evento recebido sem envio | Motivo na linha do evento, palavra ativa, escopo da publicação, conversa em andamento, repetição e limites da Meta |
 

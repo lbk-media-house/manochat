@@ -3,13 +3,14 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
-import { LayoutDashboard, KeyRound, Activity, Settings, Plus, LogOut, ShieldBan, Menu, X, SunMoon } from 'lucide-react';
+import { ChartLine, LayoutDashboard, KeyRound, Activity, Settings, Plus, LogOut, ShieldBan, Menu, X, SunMoon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 const items = [
   { href: '/', label: 'Visão geral', Icon: LayoutDashboard },
+  { href: '/metrics', label: 'Métricas', Icon: ChartLine },
   { href: '/keywords', label: 'Palavras-chave', Icon: KeyRound },
   { href: '/events', label: 'Eventos', Icon: Activity },
   { href: '/moderation', label: 'Moderação', Icon: ShieldBan },
@@ -26,7 +27,7 @@ export function Nav() {
           <Link href="/" className="no-underline">
             <span className="text-2xl font-semibold tracking-tight">Mano<span className="text-brand-ink">Chat</span></span>
           </Link>
-          <div id="menu" className={cn('order-last w-full flex-wrap items-center gap-1 lg:flex lg:order-none lg:w-auto',open ? 'flex':'hidden')}>
+          <div id="menu" className={cn('order-last w-full flex-wrap items-center gap-1 xl:flex xl:order-none xl:w-auto',open ? 'flex':'hidden')}>
             {items.map(({ href, label, Icon }) => {
               const active = href === '/' ? path === '/' : path.startsWith(href);
               return (
@@ -53,7 +54,7 @@ export function Nav() {
             const dark = document.documentElement.classList.toggle('dark');
             document.cookie = 'theme='+(dark ? 'dark':'light')+'; Path=/; Max-Age=31536000; SameSite=Lax';
           }}><SunMoon/></Button>
-          <Button className="lg:hidden" variant="outline" size="icon-sm" aria-label="Menu" aria-controls="menu" aria-expanded={open} onClick={()=>setOpen(!open)}>{open ? <X/>:<Menu/>}</Button>
+          <Button className="xl:hidden" variant="outline" size="icon-sm" aria-label="Menu" aria-controls="menu" aria-expanded={open} onClick={()=>setOpen(!open)}>{open ? <X/>:<Menu/>}</Button>
           <Button
             variant="ghost"
             size="sm"

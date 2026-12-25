@@ -60,6 +60,8 @@ export async function rotateToken(accountId: string, newToken: string) {
       if (id === acc.id && !saved.length) throw new Error('A conta mudou durante a troca. Tente de novo.');
     }
   });
+  // O novo token pode trazer a permissão de métricas que faltava.
+  if (process.env.MANOCHAT_MODE === 'live') await requestSync(acc.id);
   revalidatePath('/', 'layout');
 }
 
@@ -119,15 +121,19 @@ export async function connectAccounts(token: unknown, ids: unknown) {
   const unsubscribed: string[] = [];
   for (const account of added) {
     if (!await subscribed(account.id, account.igUserId, access.token)) unsubscribed.push(account.igUsername);
-    try {
-      const boss = await getBoss();
-      await boss.send(QUEUE_SYNC_MEDIA, { accountId: account.id }, { expireInSeconds: 600 });
-    } catch {
-      logger.warn({ accountId: account.id }, 'As publicações serão lidas na próxima sincronização');
-    }
+    await requestSync(account.id);
   }
   revalidatePath('/', 'layout');
   return { connected: added.map(account => account.igUsername), unsubscribed };
+}
+
+async function requestSync(accountId: string) {
+  try {
+    const boss = await getBoss();
+    await boss.send(QUEUE_SYNC_MEDIA, { accountId }, { expireInSeconds: 600 });
+  } catch {
+    logger.warn({ accountId }, 'As publicações serão lidas na próxima sincronização');
+  }
 }
 
 async function subscribed(accountId: string, igUserId: string, token: string) {

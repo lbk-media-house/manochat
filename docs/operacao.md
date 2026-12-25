@@ -44,6 +44,8 @@ Faça um backup antes de definir ou reduzir um prazo. Confira se o prazo cobre a
 
 Aplique as mudanças com `bash install.sh` na demonstração ou `bash install.sh live` na instalação conectada. A preparação e o worker validam os prazos antes de processar tarefas. Um valor inválido impede a partida. Veja o nome da variável nos logs de `setup` ou `worker`. O worker aplica os prazos **já na inicialização** e a cada 24 horas, inclusive sobre dados restaurados. Para interromper a limpeza, esvazie os campos e repita o instalador. Isso não recupera registros que já foram apagados.
 
+Os totais diários de seguidores e os números das publicações ficam no banco sem prazo de exclusão. São dados da conta, sem identificar seguidores.
+
 A lista de publicações é um cache local de até 60 páginas de 50 itens por sincronização. Uma publicação removida na origem pode permanecer no cache.
 
 Defina uma política de retenção para mídia, fila, logs e backups. Para atender a pedidos de exclusão, localize os registros associados à conta, ao remetente e à publicação, confira também ações de moderação, provedores opcionais e cópias. O produto não automatiza todo esse processo. Mantenha informações de contato, privacidade e exclusão de dados disponíveis aos usuários.
@@ -74,6 +76,10 @@ Confira o modo das regras antes de reativar o worker. As regras sem escolha pró
 A migração `0012_multiple_accounts` inclui a conta na chave das publicações e da moderação. A conta, as regras e o histórico existentes são preservados. Faça a cópia do banco antes de atualizar. A versão anterior não reconhece as chaves novas. Para voltar, restaure juntos o commit e o banco.
 
 Se uma integração usa `POST /api/keywords`, acrescente o campo [`account`](integracoes.md#cadastrar-palavras-por-http) antes de conectar a segunda conta. Sem ele, a API recusa novos pedidos com `account_required`.
+
+## Atualizar para as métricas
+
+A migração `0013_instagram_metrics` acrescenta campos opcionais nas publicações e na conta e cria a tabela `account_days`. Os dados existentes são preservados. Para ver visualizações, alcance, salvos e compartilhamentos, inclua a [permissão de métricas](meta.md#2-crie-o-app) no app e troque o token de cada conta. O worker passa a fazer uma ou duas consultas por publicação lida, além das consultas da conta.
 
 ## Backup, atualização e recuperação
 
