@@ -10,6 +10,6 @@ O ManoChat lê as métricas na API oficial do Instagram com o token já cadastra
 
 **A permissão de métricas é opcional.** Seguidores, curtidas e comentários vêm de campos básicos. Quando a Meta recusa as métricas da conta, a leitura para, a tela explica o que falta e as respostas continuam. A próxima sincronização tenta de novo.
 
-**A leitura é limitada.** Cada ciclo lê até 200 publicações por conta. As dos últimos 30 dias são relidas a cada ciclo e as demais, uma vez por semana. O ciclo para ao receber um código de limite da Meta e continua no próximo. Uma conta com milhares de publicações leva vários ciclos para completar a primeira leitura.
+**A leitura é limitada.** Cada ciclo lê até 200 publicações por conta, com 50 reservadas para as que esperam há mais tempo. As dos últimos 30 dias são relidas a cada ciclo e as demais, uma vez por semana. O ciclo para ao receber um código de limite da Meta, depois de falhas seguidas ou quando a conta é desconectada, e continua no próximo. Uma falha só conta como leitura feita quando outra publicação responde depois dela. Uma conta com milhares de publicações leva vários ciclos para completar a primeira leitura.
 
 O alcance não é somado entre publicações, porque a API não informa quantas pessoas se repetem. A migração 0013 só acrescenta campos opcionais e uma tabela.

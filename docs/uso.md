@@ -52,7 +52,7 @@ Em **Moderação**, selecione as publicações que deseja acompanhar. A classifi
 
 Um traço indica que a Meta não informou o número. Isso acontece com curtidas ocultas, publicações anteriores à conta profissional e tokens sem a [permissão de métricas](meta.md#2-crie-o-app). O painel não soma o alcance das publicações, porque a mesma pessoa pode ter visto várias.
 
-O worker lê os números na inicialização e a cada seis horas. Publicações dos últimos 30 dias são relidas em cada ciclo. As mais antigas, uma vez por semana. Cada ciclo lê até 200 publicações por conta, começando pelas mais recentes. Para antecipar, use `bash manage.sh media` no servidor. A Meta pode levar até 48 horas para atualizar.
+O worker lê os números na inicialização e a cada seis horas. Publicações dos últimos 30 dias são relidas em cada ciclo. As mais antigas, uma vez por semana. Cada ciclo lê até 200 publicações por conta: as 150 mais recentes e 50 entre as que esperam há mais tempo. Se a Meta falhar várias vezes seguidas, a leitura para e continua no próximo ciclo. Para antecipar, use `bash manage.sh media` no servidor. A Meta pode levar até 48 horas para atualizar.
 
 O histórico de seguidores começa quando o ManoChat passa a ler a conta. No login unificado, a Meta também informa o total dos dias recentes.
 

@@ -119,7 +119,12 @@ it('exige sessão e o ambiente real', async () => {
 it('troca juntas as contas ativas que usavam a mesma credencial e preserva as outras', async () => {
   await connectAccounts('compartilhado', ['202', '303']);
   const [first, second, third] = await Promise.all(['101', '202', '303'].map(read));
+  await db.update(accounts).set({ metricsAllowed: false });
+  queue.mockClear();
   await rotateToken(second.id, 'novo');
+  // Toda conta que recebeu o novo token volta a tentar as métricas.
+  expect(queue.mock.calls.map(([, data]) => data.accountId).sort()).toEqual([second.id, third.id].sort());
+  expect(await read('202')).toMatchObject({ metricsAllowed: null });
   expect(await Promise.all(['101', '202', '303'].map(async id => decrypt((await read(id)).igAccessToken)))).toEqual(['inicial', 'novo', 'novo']);
   await revokeToken(third.id);
   assigned = all.slice(0, 2);
