@@ -1,11 +1,11 @@
 import 'dotenv/config';
-import { getBoss, QUEUE_PROCESS_EVENT } from '@/lib/queue/boss';
+import { getBoss, QUEUE_PROCESS_EVENT, QUEUE_SYNC_MEDIA } from '@/lib/queue/boss';
 import { db, events } from '@/lib/db';
 import { eq, lt, and, sql } from 'drizzle-orm';
 import { processEvent } from './handlers/process-event';
 import { LoginConfigError } from '@/lib/ig/login';
 import { tokenRefreshEnabled, RefreshConfigError } from '@/lib/ig/connection';
-import { renewTokenIfDue, syncMedia, validateAccount } from '@/lib/ig/maintenance';
+import { renewTokenIfDue, syncMedia, validateAccounts } from '@/lib/ig/maintenance';
 import { prune, readRetention, RetentionConfigError } from './retention';
 import { logger } from '@/lib/logger';
 
@@ -53,6 +53,11 @@ async function main() {
       await processEvent(eventId);
     }
   });
+  if (process.env.MANOCHAT_MODE === 'live') {
+    await boss.work(QUEUE_SYNC_MEDIA, async jobs => {
+      for (const job of jobs) await syncMedia((job.data as { accountId: string }).accountId);
+    });
+  }
   logger.info('worker started, listening for jobs');
 
   await reconcilePending();
@@ -75,7 +80,7 @@ async function main() {
       }
       await syncMedia().catch(() => logger.warn('Confira as permissões de mídia e o token no Instagram'));
     };
-    const validate = () => validateAccount().catch(() => logger.warn('Confira a conexão com o Instagram'));
+    const validate = () => validateAccounts().catch(() => logger.warn('Confira em Configurações a conexão de cada conta com o Instagram'));
     if (process.env.MANOCHAT_MODE === 'test') {
       void validate();
     } else {

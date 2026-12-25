@@ -230,7 +230,7 @@ describe('post com moderação ligada', () => {
 
   it('DM nunca é moderada, mesmo com o meta_object_id batendo', async () => {
     await db.insert(moderatedMedia).values({ mediaId: ACCOUNT_IG, accountId, enabled: true })
-      .onConflictDoUpdate({ target: moderatedMedia.mediaId, set: { enabled: true } });
+      .onConflictDoUpdate({ target: [moderatedMedia.accountId, moderatedMedia.mediaId], set: { enabled: true } });
 
     const [ev] = await db.insert(events).values({
       accountId, eventType: 'dm', status: 'pending',

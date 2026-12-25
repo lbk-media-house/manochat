@@ -1,6 +1,6 @@
 # Criar o aplicativo e conectar o Instagram
 
-O ManoChat aceita o **login unificado** e o **login direto do Instagram**. Este guia atende quem administra uma conta profissional própria e quer hospedar a aplicação. O acesso à conta é manual. Não há cadastro público de clientes nem fluxo OAuth para terceiros.
+O ManoChat aceita o **login unificado** e o **login direto do Instagram**. Este guia atende quem administra uma ou mais contas profissionais e quer hospedar a aplicação. O acesso à conta é manual. Não há cadastro público de clientes nem fluxo OAuth para terceiros.
 
 Para testar só com visitantes autorizados, siga o [guia de homologação](testes.md). Os comandos de instalação e inscrição abaixo são para o ambiente normal.
 
@@ -30,7 +30,7 @@ Para testar só com visitantes autorizados, siga o [guia de homologação](teste
 
 Para testar em desenvolvimento, abra **Gerar tokens de acesso**. Convide a conta profissional como **Testador do Instagram** em **Funções** ou **Adicionar conta**. Entre com essa conta no Instagram pelo navegador. Aceite o convite do app correto em **Configurações > Permissões do site > Apps e sites > Convites de testador**. Volte ao painel e clique em **Gerar token** ao lado da conta. Confirme o login e guarde a credencial quando aparecer.
 
-Autorize **uma única conta profissional**. O token do login unificado pode liberar várias. O ManoChat recusa uma lista vazia, com mais de uma conta ou com outra página de resultados. Ao trocar o token, confirme que ele foi emitido pelo mesmo app para a mesma conta.
+Autorize só as contas que o ManoChat deve atender. O token do login unificado pode liberar várias, e a primeira instalação `live` cadastra **todas** elas. A homologação aceita uma única conta e recusa um token que alcance outras. No login direto, cada token libera uma conta. Ao trocar o token, confirme que ele foi emitido pelo mesmo app e inclui a mesma conta.
 
 | O instalador solicita | Onde obter |
 | --- | --- |
@@ -61,14 +61,14 @@ chat.example.org {
 
 Se o proxy já estiver em uso, acrescente somente o bloco do domínio escolhido. Valide a configuração e recarregue o proxy. Garanta que as portas públicas do HTTPS e da validação do certificado estejam acessíveis. Preserve o Host, o protocolo, o corpo original e o cabeçalho de assinatura. Descarte cabeçalhos de IP fornecidos pelo cliente e use os do proxy confiável. Desative registros de query string, cookies, corpo e autorização no proxy e no monitoramento.
 
-Abra `https://chat.example.org/api/health` e confira `ok` igual a `true`. Entre no painel, confirme o nome de usuário em **Configurações** e ative o segundo fator. Se a conta estiver errada, pare antes de configurar envios. Use uma instalação e um volume novos para outra conta.
+Abra `https://chat.example.org/api/health` e confira `ok` igual a `true`. Entre no painel, confirme o nome de usuário em **Configurações** e ative o segundo fator. Se a conta estiver errada, pare antes de configurar envios. Para acrescentar contas, conclua as etapas 5 e 6 e siga a [etapa 8](#8-inclua-outras-contas).
 
 ## 5. Habilite os eventos nas duas pontas
 
 1. No app da Meta, abra **Configurar webhooks** na API do Instagram. No login unificado, é a etapa 3.
 2. Em **Callback URL**, use `https://chat.example.org/api/webhook/meta` com seu domínio. Em **Verify token**, informe o verificador escolhido na etapa 3. Salve. A Meta faz um GET e recebe o desafio de volta.
 3. Em **Gerenciar**, confira o objeto Instagram e os campos **comments** e **messages**. Desative os campos que não pretende usar. A aplicação trata respostas e menções em stories quando chegam em mensagens.
-4. Com a conta correta confirmada, execute no servidor o comando abaixo. Ele altera a inscrição do app nessa conta para os dois campos indicados. Use um app dedicado para preservar inscrições de outras integrações.
+4. Com a conta correta confirmada, execute no servidor o comando abaixo. Ele altera a inscrição do app em todas as contas ativas do painel para os dois campos indicados. Use um app dedicado para preservar inscrições de outras integrações.
 
 ```bash
 bash manage.sh subscribe
@@ -80,20 +80,20 @@ O comando consulta a identidade e envia um POST para `/{id-da-conta}/subscribed_
 
 * Faça um comentário de teste antes de ativar regras. Ele deve aparecer em **Eventos**, sem disparar resposta. O teste do painel da Meta pode usar um ID fictício, que o ManoChat ignora.
 * Em **Palavras-chave**, crie uma regra com um termo exclusivo e restrinja a uma publicação de teste. Deixe o campo de comentário público vazio. Aguarde a atualização das regras e peça a outro testador autorizado que comente o termo.
-* Confira **Eventos** e a caixa de entrada da conta de teste, inclusive solicitações de mensagem. A própria conta conectada é ignorada para evitar ciclos. Depois desative a regra de teste.
+* Confira **Eventos** e a caixa de entrada da conta de teste, inclusive solicitações de mensagem. Toda conta conectada é ignorada para evitar ciclos. Depois desative a regra de teste.
 
 | Sintoma | Confira |
 | --- | --- |
 | A validação do webhook falhou | HTTPS válido, rota sem redirecionamento ou tela de login, verificador idêntico e serviço no modo conectado |
 | O GET passou, mas o POST retorna 403 | App Secret do app responsável pelo webhook, cabeçalho de assinatura e corpo sem alterações |
 | A conta está saudável e não há eventos | Funções dos testadores, acesso às mensagens no Instagram, permissões, campos do webhook e inscrição da conta na etapa 5 |
-| A publicação não aparece | Execute `bash manage.sh media` e confira se a publicação pertence à conta conectada |
+| A publicação não aparece | Execute `bash manage.sh media` e confira se a publicação pertence à conta escolhida na regra |
 | Envio sem confirmação | Se a resposta da Meta vier sem ID de mensagem válido, o painel registra uma falha. Confira a conversa antes de reenviar. |
 | Evento recebido sem envio | Motivo na linha do evento, palavra ativa, escopo da publicação, conversa em andamento, repetição e limites da Meta |
 
 ## 7. Mantenha o acesso
 
-**Login unificado.** Confira a expiração na configuração da Meta. Mesmo um token sem vencimento pode perder acesso. O ManoChat usa troca manual e ignora `MANOCHAT_TOKEN_REFRESH=auto` nesse fluxo. Para substituir a credencial, use **Configurações > Validar e conectar** com um token do mesmo app e da mesma conta.
+**Login unificado.** Confira a expiração na configuração da Meta. Mesmo um token sem vencimento pode perder acesso. O ManoChat usa troca manual e ignora `MANOCHAT_TOKEN_REFRESH=auto` nesse fluxo. Para substituir a credencial, use **Configurações > Validar e conectar** com um token do mesmo app que inclua a mesma conta. As outras contas ativas que usavam o token anterior e aparecem no novo são atualizadas juntas. Confira as demais antes de revogar o token antigo na Meta.
 
 **Login direto.** O [token gerado no painel](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started) tem validade de até 60 dias. A Meta permite [renovar um token de longa duração](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login) com pelo menos 24 horas de emissão, ainda válido e com a permissão `instagram_business_basic`.
 
@@ -104,6 +104,17 @@ Com a renovação automática do login direto, o worker verifica a necessidade d
 O worker confirma a identidade antes da renovação e com o novo token. Uma falha mantém a credencial armazenada e permite outra tentativa no próximo ciclo. Uma troca manual ou desconexão feita nesse intervalo tem prioridade. Se o acesso vencer, for revogado ou continuar sem confirmação, gere outro token da mesma conta, abra **Configurações** e use **Validar e conectar**. Confira a saúde e os eventos. Repetir o instalador não troca o token de uma conta existente.
 
 Para interromper o acesso, use **Desconectar localmente**, remova também a integração e as inscrições na Meta e revogue o token. Confira as cópias de segurança.
+
+## 8. Inclua outras contas
+
+O ambiente `live` atende várias contas com o mesmo app e o mesmo tipo de login.
+
+1. Repita a etapa 3 para a nova conta. No login unificado, atribua a conta ao usuário do sistema e gere um token que inclua todas as contas desejadas. No login direto, gere um token para cada conta.
+2. Abra **Configurações > Conectar contas**, cole o token e clique em **Conferir contas**. Nada é salvo nessa consulta.
+3. Marque as contas e clique em **Conectar**. O ManoChat cifra o token, inscreve cada conta nos campos **comments** e **messages** e lê as publicações. Se a Meta não confirmar a inscrição, a conta continua cadastrada. Corrija as permissões, abra a conta em **Configurações** e use **Refazer inscrição de eventos**.
+4. Crie as regras da nova conta. Ela começa sem palavras-chave e com as configurações iniciais. Repita o teste da etapa 6.
+
+Uma conta já cadastrada aparece na lista sem poder ser marcada. Para reconectá-la ou trocar o token, abra a conta em **Configurações**. Veja como [trabalhar com várias contas](uso.md#com-várias-contas).
 
 ## Antes de operar com público real
 

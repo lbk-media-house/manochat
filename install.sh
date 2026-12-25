@@ -46,7 +46,12 @@ if [[ ! -e "$file" ]]; then
     secret='' token=''
     if [[ "$login" == unified ]]; then
       read_private 'Segredo do app da Meta que assina os webhooks:' secret
-      read_private 'Token de usuário do sistema para uma única conta do Instagram:' token
+      if [[ "$mode" == test ]]; then
+        read_private 'Token de usuário do sistema para uma única conta do Instagram:' token
+      else
+        echo 'Todas as contas do Instagram liberadas neste token serão cadastradas.'
+        read_private 'Token de usuário do sistema:' token
+      fi
     else
       read_private 'Instagram App Secret que assina os webhooks:' secret
       read_private 'Token da conta do Instagram:' token

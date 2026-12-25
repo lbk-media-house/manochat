@@ -6,6 +6,7 @@ export const replyText = z.string().trim().max(2000).nullable();
 
 export const keywordInput = z.object({
   seExistir: z.literal('recusar').optional(),
+  account: z.string().trim().min(1).max(64).transform(s => s.replace(/^@/, '').toLowerCase()).pipe(z.string().min(1)).optional(),
   primaryTerm: term.transform(s => s.toLowerCase()),
   variations: z.array(z.string().max(200)).max(50).default([])
     .transform(vs => Array.from(new Set(vs.map(v => v.trim().toLowerCase()).filter(Boolean)))),

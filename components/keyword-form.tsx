@@ -1,4 +1,5 @@
 'use client';
+import { AccountField, type AccountOption } from '@/components/account-select';
 import { IntentModeField } from '@/components/intent-settings';
 import type { IntentMode } from '@/lib/intent/types';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -13,13 +14,17 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 
 interface Props {
+  /** Só na criação. Uma regra salva não muda de conta. */
+  accounts?: AccountOption[];
+  accountId: string;
   initial?: { id?: string; intentMode: IntentMode | null; primaryTerm: string; variations: string[]; dmMessage: string; replyText: string | null; isActive: boolean; fuzzyEnabled: boolean; mediaId: string | null; mediaPermalink?: string | null };
-  onSubmit: (data: { intentMode: string | null; primaryTerm: string; variations: string[]; dmMessage: string; replyText: string | null; isActive: boolean; fuzzyEnabled: boolean; mediaId: string | null }) => Promise<void>;
-  onResolveMedia: (url: string) => Promise<{ id: string; permalink: string; caption: string | null } | null>;
+  onSubmit: (data: { intentMode: string | null; primaryTerm: string; variations: string[]; dmMessage: string; replyText: string | null; isActive: boolean; fuzzyEnabled: boolean; mediaId: string | null; accountId?: string }) => Promise<void>;
+  onResolveMedia: (accountId: string, url: string) => Promise<{ id: string; permalink: string; caption: string | null } | null>;
 }
 
-export function KeywordForm({ initial, onSubmit, onResolveMedia }: Props) {
+export function KeywordForm({ accounts, accountId: initialAccount, initial, onSubmit, onResolveMedia }: Props) {
   const router = useRouter();
+  const [accountId, setAccountId] = useState(initialAccount);
   const [primary, setPrimary] = useState(initial?.primaryTerm ?? '');
   const [variations, setVariations] = useState<string[]>(initial?.variations ?? []);
   const [varInput, setVarInput] = useState('');
@@ -45,7 +50,7 @@ export function KeywordForm({ initial, onSubmit, onResolveMedia }: Props) {
   async function resolve() {
     setResolving(true);
     setMediaError('');
-    const found = await onResolveMedia(mediaUrl);
+    const found = await onResolveMedia(accountId, mediaUrl);
     if (found) {
       setMedia(found);
     } else {
@@ -57,6 +62,7 @@ export function KeywordForm({ initial, onSubmit, onResolveMedia }: Props) {
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!accountId) return;
     if (scope === 'post' && !media) {
       setMediaError('Escolha a publicação antes de salvar.');
       return;
@@ -67,7 +73,8 @@ export function KeywordForm({ initial, onSubmit, onResolveMedia }: Props) {
     await onSubmit({
       primaryTerm: primary, variations, dmMessage: dm, replyText: reply || null,
       isActive: active, fuzzyEnabled: fuzzy, intentMode: intentMode === 'inherit' ? null : intentMode,
-      mediaId: scope === 'post' ? media!.id : null
+      mediaId: scope === 'post' ? media!.id : null,
+      ...(accounts && { accountId })
     });
     router.push('/keywords');
   }
@@ -75,6 +82,8 @@ export function KeywordForm({ initial, onSubmit, onResolveMedia }: Props) {
   return (
     <Card className="max-w-2xl gap-0 p-6">
       <form onSubmit={submit} className="space-y-5">
+        {accounts && <AccountField accounts={accounts} value={accountId} disabled={resolving}
+          onChange={id => { setAccountId(id); setMedia(null); setMediaError(''); }} />}
         <div className="space-y-1.5">
           <Label htmlFor="kw-primary">Palavra principal</Label>
           <Input id="kw-primary" maxLength={200} value={primary} onChange={e=>setPrimary(e.target.value)} required placeholder="preço" />
@@ -94,7 +103,7 @@ export function KeywordForm({ initial, onSubmit, onResolveMedia }: Props) {
             <Label htmlFor="kw-media">Link da publicação</Label>
             <div className="flex gap-2">
               <Input id="kw-media" value={mediaUrl} onChange={e=>{setMediaUrl(e.target.value); setMedia(null); setMediaError('');}} className="flex-1" placeholder="https://www.instagram.com/p/..." />
-              <Button type="button" variant="outline" onClick={resolve} disabled={resolving || !mediaUrl.trim()}>
+              <Button type="button" variant="outline" onClick={resolve} disabled={resolving || !accountId || !mediaUrl.trim()}>
                 {resolving ? 'Buscando...' : 'Conferir'}
               </Button>
             </div>
@@ -138,7 +147,7 @@ export function KeywordForm({ initial, onSubmit, onResolveMedia }: Props) {
           <Label className="font-normal"><Checkbox checked={active} onCheckedChange={v=>setActive(v === true)} /> Ativo</Label>
         </div>
         <div className="flex gap-3 pt-2">
-          <Button type="submit" disabled={saving || resolving}>{saving ? 'Salvando...' : 'Salvar'}</Button>
+          <Button type="submit" disabled={saving || resolving || !accountId}>{saving ? 'Salvando...' : 'Salvar'}</Button>
           <Button type="button" variant="ghost" className="text-muted-foreground" onClick={()=>router.push('/keywords')}>Cancelar</Button>
         </div>
       </form>

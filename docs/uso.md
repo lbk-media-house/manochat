@@ -38,6 +38,16 @@ Em **Configurações**, ajuste o intervalo por usuário, a janela de conversa e 
 
 Em **Moderação**, selecione as publicações que deseja acompanhar. A classificação automática requer [IA opcional](integracoes.md). A ocultação modifica a publicação real. Revise o histórico para desfazer uma ação quando necessário.
 
+## Com várias contas
+
+Com mais de uma conta conectada, a **Visão geral**, as **Palavras-chave**, os **Eventos** e a **Moderação** mostram um seletor abaixo do menu. **Todas as contas** reúne os números e acrescenta uma coluna com o nome de cada uma. Ao escolher uma conta, essas telas mostram apenas os dados dela.
+
+Cada palavra-chave pertence a uma conta e não muda de dono depois de salva. Para usar a mesma palavra em duas contas, crie uma regra em cada. Em **Configurações**, clique no nome da conta na lista para ver o acesso e ajustar o comportamento dela. O segundo fator protege o acesso ao painel inteiro.
+
+Comentários e mensagens de uma conta conectada não acionam as regras das outras. Isso evita que duas contas respondam uma à outra em uma publicação em colaboração. Esses eventos aparecem como `self_ignored`. Para testar uma regra, use uma conta que não esteja conectada.
+
+**Desconectar localmente** interrompe os envios da conta escolhida e preserva o histórico e as regras. As outras continuam funcionando. Para conectar uma nova, siga o [guia da Meta](meta.md#8-inclua-outras-contas).
+
 ## Conferir uma instalação restaurada
 
 Antes de permitir envios, confira as regras e o comentário padrão em **Configurações**. Um padrão salvo em uma instalação antiga pode passar a ser publicado em cada comentário elegível sem resposta própria. A resposta da palavra-chave tem prioridade. Para preservar o envio apenas por mensagem privada, limpe o padrão e as respostas públicas das regras correspondentes. Revise também as [instruções de intenção e moderação](integracoes.md#personalizar-as-instruções-da-ia) antes de reconectar a conta.

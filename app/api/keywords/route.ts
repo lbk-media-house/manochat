@@ -6,7 +6,7 @@ import { bearerMatches } from '@/lib/api/bearer';
 import { keywordInput } from '@/lib/api/keyword-input';
 import { rateLimit } from '@/lib/api/rate-limit';
 import { extractIp } from '@/lib/auth-attempts';
-import { findMediaByUrl } from '@/lib/ig/find-media';
+import { belongsToOther, findMediaByUrl } from '@/lib/ig/find-media';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -53,18 +53,24 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return json(400, { error: 'invalid_body', issues: parsed.error.issues });
   const d = parsed.data;
 
-  let mediaId = d.mediaId;
-  if (d.postUrl) {
-    const media = await findMediaByUrl(d.postUrl);
-    if (!media) return json(400, { error: 'post_not_found' });
-    mediaId = media.id;
-  }
-
-  const [acc] = await db.select({ id: accounts.id }).from(accounts).limit(1);
-  if (!acc) {
+  const all = await db.select({ id: accounts.id, igUserId: accounts.igUserId, igUsername: accounts.igUsername }).from(accounts);
+  if (!all.length) {
     logger.error('api keywords: no account');
     return json(500, { error: 'no_account' });
   }
+  const candidates = d.account
+    ? all.filter(a => a.igUserId === d.account || a.igUsername.toLowerCase() === d.account)
+    : all;
+  // Na dúvida entre duas contas, nunca escolha por quem chamou.
+  if (candidates.length !== 1) return json(400, { error: d.account ? 'account_not_found' : 'account_required' });
+  const [acc] = candidates;
+
+  let mediaId = d.mediaId;
+  if (d.postUrl) {
+    const media = await findMediaByUrl(acc.id, d.postUrl);
+    if (!media) return json(400, { error: 'post_not_found' });
+    mediaId = media.id;
+  } else if (await belongsToOther(acc.id, mediaId)) return json(400, { error: 'post_not_found' });
 
   const inserir = sql`
     insert into keywords (account_id, primary_term, variations, media_id, dm_message, reply_text, is_active, fuzzy_enabled)
@@ -98,6 +104,6 @@ export async function POST(req: NextRequest) {
         returning id, primary_term, (xmax = 0) as created`))[0];
   if (!row) return json(409, { erro: 'palavra_em_uso' });
 
-  logger.info({ ip, id: row.id, primaryTerm: row.primary_term, mediaId, created: row.created }, 'api keywords: saved');
+  logger.info({ ip, accountId: acc.id, id: row.id, primaryTerm: row.primary_term, mediaId, created: row.created }, 'api keywords: saved');
   return json(row.created ? 201 : 200, { id: row.id, primaryTerm: row.primary_term, created: row.created });
 }

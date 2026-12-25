@@ -33,7 +33,12 @@ export async function processEvent(eventId: string): Promise<void> {
     return;
   }
   const testing = acc.testVisitorIds !== null;
-  if (event.fromIgUserId === acc.igUserId) {
+  // Duas contas da instalação na mesma publicação não podem responder uma à outra.
+  const ours = await db.$count(accountsTable, and(eq(accountsTable.isActive, true), or(
+    eq(accountsTable.igUserId, event.fromIgUserId),
+    event.fromUsername ? sql`lower(${accountsTable.igUsername}) = lower(${event.fromUsername})` : undefined
+  )));
+  if (ours) {
     await db.update(eventsTable).set({ status: 'self_ignored', forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
     return;
   }
@@ -45,13 +50,14 @@ export async function processEvent(eventId: string): Promise<void> {
 
   if (!testing && event.eventType === 'comment' && event.metaEventId && event.metaObjectId && !force) {
     const [moderated] = await db.select().from(moderatedMedia).where(and(
+      eq(moderatedMedia.accountId, event.accountId),
       eq(moderatedMedia.mediaId, event.metaObjectId),
       eq(moderatedMedia.enabled, true)
     )).limit(1);
 
     if (moderated) {
-      const [previous] = await db.select().from(moderationActions)
-        .where(eq(moderationActions.commentId, event.metaEventId)).limit(1);
+      const thisComment = and(eq(moderationActions.accountId, event.accountId), eq(moderationActions.commentId, event.metaEventId));
+      const [previous] = await db.select().from(moderationActions).where(thisComment).limit(1);
 
       if (previous?.verdict === 'ocultado') {
         await db.update(eventsTable).set({
@@ -65,7 +71,7 @@ export async function processEvent(eventId: string): Promise<void> {
 
       if (!previous) {
         const [media] = await db.select({ caption: igMedia.caption, mediaType: igMedia.mediaType })
-          .from(igMedia).where(eq(igMedia.id, event.metaObjectId)).limit(1);
+          .from(igMedia).where(and(eq(igMedia.accountId, event.accountId), eq(igMedia.id, event.metaObjectId))).limit(1);
 
         const payload = event.rawPayload as { value?: { parent_id?: unknown } } | null;
 
@@ -92,7 +98,7 @@ export async function processEvent(eventId: string): Promise<void> {
           try {
             await setCommentHidden(event.metaEventId, true, decrypt(acc.igAccessToken));
             await db.update(moderationActions).set({ hiddenAt: new Date(), hiddenBy: 'ia' })
-              .where(eq(moderationActions.commentId, event.metaEventId));
+              .where(thisComment);
           } catch (err) {
             logger.warn({ err, eventId }, 'falha ao ocultar comentário');
             detail = 'falha ao ocultar na Graph API';

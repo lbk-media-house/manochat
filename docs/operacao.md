@@ -57,7 +57,7 @@ curl -fsS http://127.0.0.1:3001/api/health
 docker compose --env-file .env.live logs --tail 40 worker
 ```
 
-O primeiro endpoint verifica a aplicação web. O segundo retorna 503 se o banco ou o worker falhar, se a fila atrasar mais de 15 minutos ou se ocorrerem pelo menos três falhas recentes de envio em uma hora. No modo conectado, também requer conta ativa, identidade confirmada nos últimos 90 minutos e validade não vencida quando conhecida. O worker valida a cada hora. Confirme a entrega real de eventos após mudanças na Meta, pois a saúde não verifica a assinatura da conta no webhook.
+O primeiro endpoint verifica a aplicação web. O segundo retorna 503 se o banco ou o worker falhar, se a fila atrasar mais de 15 minutos ou se ocorrerem pelo menos três falhas recentes de envio em uma hora. No modo conectado, também requer ao menos uma conta ativa. Todas as contas ativas precisam ter a identidade confirmada nos últimos 90 minutos e validade não vencida quando conhecida. **Configurações** mostra qual delas precisa de atenção. O worker valida a cada hora. Confirme a entrega real de eventos após mudanças na Meta, pois a saúde não verifica a assinatura da conta no webhook.
 
 A renovação usa uma chamada HTTPS de servidor para servidor. A Meta exige a credencial na consulta de renovação. Desative o registro de endereços completos, parâmetros e cabeçalhos também nas requisições de saída, inclusive no monitoramento. O worker registra uma falha sem mostrar a credencial. A substituição fica cifrada no banco. Uma cópia anterior pode conter um token que já não funciona.
 
@@ -68,6 +68,12 @@ Use uma origem HTTPS dedicada, controle acesso ao painel, monitore falhas e apli
 A migração `0008_intent_modes` acrescenta campos opcionais na conta e na regra e uma lista vazia de expressões. Preserve os arquivos e o banco antes de atualizar. Se o filtro anterior estava ativo, o novo padrão é **Somente o termo**. A antiga autorização automática de comentários de até dez palavras ou mensagens com alta cobertura do termo deixa de valer. Para voltar a consultar o classificador em mensagens com contexto, escolha **Termo e pedidos por IA**. Uma conta que tinha desativado o filtro continua com **Qualquer ocorrência**.
 
 Confira o modo das regras antes de reativar o worker. As regras sem escolha própria herdam a conta. O histórico retido continua disponível para revisão, sem reprocessamento automático. Um worker antigo ignora os novos campos. Ao voltar de versão, restaure a cópia anterior do banco e confirme o comportamento dos envios no ambiente isolado.
+
+## Atualizar para várias contas
+
+A migração `0012_multiple_accounts` inclui a conta na chave das publicações e da moderação. A conta, as regras e o histórico existentes são preservados. Faça a cópia do banco antes de atualizar. A versão anterior não reconhece as chaves novas. Para voltar, restaure juntos o commit e o banco.
+
+Se uma integração usa `POST /api/keywords`, acrescente o campo [`account`](integracoes.md#cadastrar-palavras-por-http) antes de conectar a segunda conta. Sem ele, a API recusa novos pedidos com `account_required`.
 
 ## Backup, atualização e recuperação
 

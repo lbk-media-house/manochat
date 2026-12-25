@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
-import { graphRequest, identify, refreshAccessToken, subscribeAccount, tokenRefreshEnabled } from '@/lib/ig/connection';
+import { graphRequest, identify, identifyAll, refreshAccessToken, subscribeAccount, tokenRefreshEnabled } from '@/lib/ig/connection';
 import { sendDmToCommenter, sendDmToUser, postCommentOnMedia, setCommentHidden } from '@/lib/meta/client';
 
 const id = '9007199254740993';
@@ -87,3 +87,39 @@ it.each([{}, {message_id: ''}, {message_id: 123}, {message_id: '  '}, {success: 
     expect(request).toHaveBeenCalledTimes(2);
   }
 );
+
+it('lista todas as contas autorizadas, seguindo as páginas da Meta', async () => {
+  vi.stubEnv('MANOCHAT_MODE','live');
+  const next = root + 'me/assigned_instagram_accounts?fields=id,username&after=2&access_token=vazaria';
+  request.mockResolvedValueOnce(Response.json({data:[owner,{id:'100',username:'outra'}],paging:{next}}))
+    .mockResolvedValueOnce(Response.json({data:[{id:'101',username:'terceira'}],paging:{previous:root}}));
+  expect((await identifyAll('synthetic')).map(account => account.user_id)).toEqual([id,'100','101']);
+  expect(request.mock.calls[1][0].searchParams.has('access_token')).toBe(false);
+  expect(request.mock.calls[1][1].headers.Authorization).toBe('Bearer synthetic');
+});
+
+it('acha a conta esperada entre várias e exige uma só quando ninguém escolheu', async () => {
+  vi.stubEnv('MANOCHAT_MODE','live');
+  request.mockImplementation(async () => Response.json({data:[{id:'100',username:'outra'},owner]}));
+  expect(await identify('synthetic',id)).toEqual({user_id:id,username:'exemplo'});
+  await expect(identify('synthetic','999')).rejects.toThrow(/outra conta/);
+  await expect(identify('synthetic')).rejects.toThrow(/única conta/);
+});
+
+it('para de seguir páginas que não terminam e recusa conta repetida entre elas', async () => {
+  let page = 0;
+  request.mockImplementation(async () => Response.json({data:[{id:String(100 + page++),username:'conta'}],
+    paging:{next:root + 'me/assigned_instagram_accounts?after=' + page}}));
+  await expect(identifyAll('synthetic')).rejects.toThrow();
+  expect(request).toHaveBeenCalledTimes(20);
+  request.mockReset().mockResolvedValueOnce(Response.json({data:[owner],paging:{next:root + 'me/assigned_instagram_accounts?after=1'}}))
+    .mockResolvedValueOnce(Response.json({data:[owner]}));
+  await expect(identifyAll('synthetic')).rejects.toThrow();
+});
+
+it('na homologação, recusa um token que alcança outras contas mesmo com a esperada na lista', async () => {
+  vi.stubEnv('MANOCHAT_MODE','test');
+  request.mockImplementation(async () => Response.json({data:[owner,{id:'100',username:'outra'}]}));
+  await expect(identifyAll('synthetic')).rejects.toThrow(/única conta/);
+  await expect(identify('synthetic',id)).rejects.toThrow(/única conta/);
+});

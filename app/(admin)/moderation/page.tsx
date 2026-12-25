@@ -1,5 +1,6 @@
-import { db, moderatedMedia, moderationActions, igMedia } from '@/lib/db';
-import { desc, eq } from 'drizzle-orm';
+import { accounts, db, moderatedMedia, moderationActions, igMedia } from '@/lib/db';
+import { selectedAccount } from '@/lib/accounts';
+import { and, desc, eq } from 'drizzle-orm';
 import { ShieldBan } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -16,7 +17,10 @@ export default async function ModerationPage() {
   if (process.env.MANOCHAT_MODE === 'test') {
     return <p>A moderação de comentários fica desativada nesta instalação de teste.</p>;
   }
+  const { list, selected, showAccount } = await selectedAccount();
   const posts = await db.select({
+    accountId: moderatedMedia.accountId,
+    account: accounts.igUsername,
     mediaId: moderatedMedia.mediaId,
     enabled: moderatedMedia.enabled,
     createdAt: moderatedMedia.createdAt,
@@ -24,10 +28,13 @@ export default async function ModerationPage() {
     permalink: igMedia.permalink,
     caption: igMedia.caption
   }).from(moderatedMedia)
-    .leftJoin(igMedia, eq(igMedia.id, moderatedMedia.mediaId))
+    .innerJoin(accounts, eq(accounts.id, moderatedMedia.accountId))
+    .leftJoin(igMedia, and(eq(igMedia.accountId, moderatedMedia.accountId), eq(igMedia.id, moderatedMedia.mediaId)))
+    .where(selected ? eq(moderatedMedia.accountId, selected.id) : undefined)
     .orderBy(desc(moderatedMedia.createdAt));
 
   const acoes = await db.select({
+    account: accounts.igUsername,
     id: moderationActions.id,
     mediaId: moderationActions.mediaId,
     commentId: moderationActions.commentId,
@@ -40,7 +47,9 @@ export default async function ModerationPage() {
     createdAt: moderationActions.createdAt,
     shortcode: igMedia.shortcode
   }).from(moderationActions)
-    .leftJoin(igMedia, eq(igMedia.id, moderationActions.mediaId))
+    .innerJoin(accounts, eq(accounts.id, moderationActions.accountId))
+    .leftJoin(igMedia, and(eq(igMedia.accountId, moderationActions.accountId), eq(igMedia.id, moderationActions.mediaId)))
+    .where(selected ? eq(moderationActions.accountId, selected.id) : undefined)
     .orderBy(desc(moderationActions.createdAt))
     .limit(100);
 
@@ -55,7 +64,7 @@ export default async function ModerationPage() {
         depois de ativada. Comentários já publicados no post permanecem.
       </p>
 
-      <ModerationAddForm onResolveMedia={resolveMedia} onEnable={enableModeration} />
+      <ModerationAddForm key={selected?.id ?? 'all'} accounts={list} accountId={selected?.id ?? ''} onResolveMedia={resolveMedia} onEnable={enableModeration} />
 
       <div className="space-y-2">
         <h2 className="text-sm font-semibold text-muted-foreground">Publicações moderadas</h2>
@@ -64,6 +73,7 @@ export default async function ModerationPage() {
             <TableHeader>
               <TableRow className="bg-muted/50">
                 <TableHead className="px-4">Publicação</TableHead>
+                {showAccount && <TableHead>Conta</TableHead>}
                 <TableHead>Legenda</TableHead>
                 <TableHead>Desde</TableHead>
                 <TableHead>Status</TableHead>
@@ -72,12 +82,13 @@ export default async function ModerationPage() {
             </TableHeader>
             <TableBody>
               {posts.map(p => (
-                <TableRow key={p.mediaId}>
+                <TableRow key={p.accountId + p.mediaId}>
                   <TableCell className="px-4">
                     {p.permalink
                       ? <a href={p.permalink} target="_blank" rel="noreferrer" className="underline">{p.shortcode}</a>
                       : p.mediaId}
                   </TableCell>
+                  {showAccount && <TableCell>@{p.account}</TableCell>}
                   <TableCell className="max-w-xs truncate text-muted-foreground" title={p.caption ?? ''}>{p.caption ?? '-'}</TableCell>
                   <TableCell className="text-muted-foreground tabular-nums">{formatDate(p.createdAt)}</TableCell>
                   <TableCell>
@@ -86,7 +97,7 @@ export default async function ModerationPage() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <form action={setModerationEnabled.bind(null, p.mediaId, !p.enabled)}>
+                    <form action={setModerationEnabled.bind(null, p.accountId, p.mediaId, !p.enabled)}>
                       <Button type="submit" variant="outline" size="sm">{p.enabled ? 'Desligar' : 'Ligar'}</Button>
                     </form>
                   </TableCell>
@@ -94,7 +105,7 @@ export default async function ModerationPage() {
               ))}
               {!posts.length && (
                 <TableRow>
-                  <TableCell colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
+                  <TableCell colSpan={showAccount ? 6 : 5} className="px-4 py-8 text-center text-muted-foreground">
                     Nenhuma publicação moderada. Cole o link de um post acima para começar.
                   </TableCell>
                 </TableRow>
@@ -112,6 +123,7 @@ export default async function ModerationPage() {
               <TableRow className="bg-muted/50">
                 <TableHead className="px-4">Quando</TableHead>
                 <TableHead>Publicação</TableHead>
+                {showAccount && <TableHead>Conta</TableHead>}
                 <TableHead>De</TableHead>
                 <TableHead>Comentário</TableHead>
                 <TableHead>Veredito IA</TableHead>
@@ -130,6 +142,7 @@ export default async function ModerationPage() {
                       {formatDateTime(a.createdAt)}
                     </TableCell>
                     <TableCell>{a.shortcode ?? a.mediaId}</TableCell>
+                    {showAccount && <TableCell>@{a.account}</TableCell>}
                     <TableCell className="max-w-[140px] truncate" title={a.fromUsername ?? ''}>{a.fromUsername ?? '-'}</TableCell>
                     <TableCell className="max-w-[170px] truncate" title={a.commentText ?? ''}>{a.commentText ?? '-'}</TableCell>
                     <TableCell>
@@ -164,7 +177,7 @@ export default async function ModerationPage() {
               })}
               {!acoes.length && (
                 <TableRow>
-                  <TableCell colSpan={7} className="px-4 py-8 text-center text-muted-foreground">Nenhuma decisão ainda</TableCell>
+                  <TableCell colSpan={showAccount ? 8 : 7} className="px-4 py-8 text-center text-muted-foreground">Nenhuma decisão ainda</TableCell>
                 </TableRow>
               )}
             </TableBody>

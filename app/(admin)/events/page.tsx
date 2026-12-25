@@ -1,6 +1,7 @@
 import { KeywordFilter } from '@/components/keyword-filter';
 import { z } from 'zod';
-import { db, events, keywords } from '@/lib/db';
+import { accounts, db, events, keywords } from '@/lib/db';
+import { selectedAccount } from '@/lib/accounts';
 import { sql, desc, eq, and, ilike, or, gte } from 'drizzle-orm';
 import { Activity, Search, Filter, ChevronLeft, ChevronRight } from 'lucide-react';
 import { RangeSelector } from '@/components/range-selector';
@@ -55,7 +56,9 @@ export default async function EventsPage({ searchParams: searchParamsPromise }: 
   const q = searchParams.q?.trim() ?? '';
   const keywordFilter = z.string().uuid().safeParse(searchParams.keyword).data;
 
+  const { selected, showAccount } = await selectedAccount();
   const filters = [gte(events.receivedAt, range.since)];
+  if (selected) filters.push(eq(events.accountId, selected.id));
   if (searchParams.status && searchParams.status !== 'all') filters.push(eq(events.status, searchParams.status));
   if (q) filters.push(or(ilike(events.rawText, `%${q}%`), ilike(events.fromUsername, `%${q}%`))!);
   if (keywordFilter) filters.push(eq(events.matchedKeywordId, keywordFilter));
@@ -69,11 +72,15 @@ export default async function EventsPage({ searchParams: searchParamsPromise }: 
     id: events.id, eventType: events.eventType, fromUsername: events.fromUsername, fromIgUserId: events.fromIgUserId,
     rawText: events.rawText, status: events.status, statusDetail: events.statusDetail, receivedAt: events.receivedAt,
     decisionReason: events.decisionReason,
-    keywordTerm: keywords.primaryTerm
-  }).from(events).leftJoin(keywords, eq(events.matchedKeywordId, keywords.id))
+    keywordTerm: keywords.primaryTerm, account: accounts.igUsername
+  }).from(events).innerJoin(accounts, eq(accounts.id, events.accountId))
+    .leftJoin(keywords, eq(events.matchedKeywordId, keywords.id))
     .where(where).orderBy(desc(events.receivedAt)).limit(pageSize).offset((safePage - 1) * pageSize);
 
-  const allKeywords = await db.select({ id: keywords.id, term: keywords.primaryTerm }).from(keywords).orderBy(keywords.primaryTerm);
+  const allKeywords = await db.select({ id: keywords.id, term: keywords.primaryTerm, account: accounts.igUsername })
+    .from(keywords).innerJoin(accounts, eq(accounts.id, keywords.accountId))
+    .where(selected ? eq(keywords.accountId, selected.id) : undefined).orderBy(keywords.primaryTerm);
+  const keywordOptions = allKeywords.map(k => ({ id: k.id, term: showAccount ? `${k.term} (@${k.account})` : k.term }));
 
   const fromIdx = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
   const toIdx = Math.min(safePage * pageSize, total);
@@ -95,7 +102,7 @@ export default async function EventsPage({ searchParams: searchParamsPromise }: 
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
             <Input type="text" name="q" defaultValue={q} placeholder="Buscar em texto ou @usuário…" className="pl-9" />
           </div>
-          <KeywordFilter selected={keywordFilter} options={allKeywords} />
+          <KeywordFilter selected={keywordFilter} options={keywordOptions} />
           <Button type="submit"><Filter className="w-4 h-4" /> Filtrar</Button>
           {(q || keywordFilter) && (
             <Button nativeButton={false} variant="outline" render={<a href={buildHref({ status: searchParams.status, range: searchParams.range })} />}>Limpar</Button>
@@ -131,6 +138,7 @@ export default async function EventsPage({ searchParams: searchParamsPromise }: 
           <TableHeader>
             <TableRow className="bg-muted/50">
               <TableHead className="px-4">Quando</TableHead>
+              {showAccount && <TableHead>Conta</TableHead>}
               <TableHead>Tipo</TableHead>
               <TableHead>De</TableHead>
               <TableHead>Texto</TableHead>
@@ -146,6 +154,7 @@ export default async function EventsPage({ searchParams: searchParamsPromise }: 
               return (
                 <TableRow key={r.id}>
                   <TableCell className="px-4 text-muted-foreground tabular-nums">{formatDateTimeFull(r.receivedAt)}</TableCell>
+                  {showAccount && <TableCell>@{r.account}</TableCell>}
                   <TableCell>{r.eventType}</TableCell>
                   <TableCell>{r.fromUsername ?? r.fromIgUserId}</TableCell>
                   <TableCell className="max-w-xs truncate" title={r.rawText ?? ''}>{r.rawText ?? '-'}</TableCell>
@@ -166,7 +175,7 @@ export default async function EventsPage({ searchParams: searchParamsPromise }: 
             })}
             {!rows.length && (
               <TableRow>
-                <TableCell colSpan={8} className="px-4 py-8 text-center text-muted-foreground">Nenhum evento</TableCell>
+                <TableCell colSpan={showAccount ? 9 : 8} className="px-4 py-8 text-center text-muted-foreground">Nenhum evento</TableCell>
               </TableRow>
             )}
           </TableBody>

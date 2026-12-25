@@ -10,10 +10,10 @@ describe('GET /api/health', () => {
     try {
       await db.delete(accounts);
       await db.execute(sql`create table if not exists ops_heartbeat (name text primary key, at timestamptz not null)`);
-      await db.execute(sql`insert into ops_heartbeat values ('worker', now()), ('instagram', now())
+      await db.execute(sql`insert into ops_heartbeat values ('worker', now())
         on conflict (name) do update set at = now()`);
       await db.insert(accounts).values({
-        igUserId: '101', igUsername: 'demo', igAccessToken: '', metaAppId: '102', webhookVerifyToken: ''
+        igUserId: '101', igUsername: 'demo', igAccessToken: '', metaAppId: '102', webhookVerifyToken: '', validatedAt: new Date()
       });
       expect((await GET()).status).toBe(200);
       await db.update(accounts).set({ tokenExpiresAt: new Date(0) });
@@ -23,7 +23,7 @@ describe('GET /api/health', () => {
     } finally {
       vi.unstubAllEnvs();
       await db.delete(accounts);
-      await db.execute(sql`delete from ops_heartbeat where name in ('worker','instagram')`);
+      await db.execute(sql`delete from ops_heartbeat where name = 'worker'`);
     }
   });
 
