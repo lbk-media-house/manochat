@@ -1,6 +1,7 @@
 import { db, accounts, settings, users } from '@/lib/db';
 import { formatDateTime } from '@/lib/format-date';
 import { tokenRefreshEnabled } from '@/lib/ig/connection';
+import { loginId } from '@/lib/ig/oauth';
 import { asc, eq, sql } from 'drizzle-orm';
 import Link from 'next/link';
 import { selectedAccount } from '@/lib/accounts';
@@ -9,6 +10,7 @@ import { authOptions } from '@/lib/auth';
 import { Settings as SettingsIcon, AtSign, Sliders, ShieldOff, Plus, RefreshCw } from 'lucide-react';
 import { updateSettings, rotateToken, revokeToken, subscribe } from './actions';
 import { TestVisitors } from '@/components/test-visitors';
+import { InstagramLogin } from '@/components/instagram-login';
 import { SecuritySection } from '@/components/security-section';
 import { Textarea } from '@/components/ui/textarea';
 import { Card } from '@/components/ui/card';
@@ -40,6 +42,7 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
   const live = process.env.MANOCHAT_MODE === 'live';
   const here = '/settings?account=' + acc.id;
   const automatic = tokenRefreshEnabled();
+  const login = loginId() !== null;
   const { expired, overdue } = acc;
   const [s] = await db.select().from(settings).where(eq(settings.accountId, acc.id)).limit(1);
 
@@ -122,7 +125,7 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
         {process.env.MANOCHAT_MODE === 'demo' ? <p>Você está em uma demonstração local. Nenhuma mensagem sai desta instalação.</p> : <>
           {acc.isActive && !expired && (
             <p className="text-sm text-pretty">
-              {acc.igLogin === 'unified' ? 'Login unificado. Token de usuário do sistema com troca manual.'
+              {acc.igLogin === 'unified' ? 'Login unificado. O token não é renovado automaticamente.'
                 : automatic ? 'Renovação automática ativada.' : 'Renovação manual. Troque o token antes do vencimento.'}{' '}
               {acc.tokenExpiresAt ? `Validade confirmada até ${formatDateTime(acc.tokenExpiresAt)} (São Paulo).`
                 : automatic ? 'A primeira renovação confirma a validade do token.' : 'Confira a validade no painel da Meta.'}
@@ -130,16 +133,19 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
           )}
           {acc.isActive && (expired || (automatic && overdue)) && (
             <p role="alert" className="text-destructive text-sm text-pretty">
-              {expired ? 'O token venceu. Gere outro na Meta e conecte a mesma conta.'
+              {expired ? login ? 'O acesso venceu. Reconecte com o Instagram para voltar a responder.' : 'O token venceu. Gere outro na Meta e conecte a mesma conta.'
                 : 'A renovação ainda não foi confirmada. Confira as permissões e a validade do token na Meta.'}
             </p>
           )}
-          {connection === 'failed' && <p role="alert" className="text-destructive">O token não foi aceito. Confira a conta e as permissões na Meta.</p>}
-          {connection === 'ok' && <p role="status">Token atualizado para esta conta.</p>}
+          {connection === 'new' && <p role="status" className="text-sm text-pretty">Conexão concluída. Cada conta nova começa sem regras. Crie as palavras-chave dela para responder.</p>}
+          {connection === 'inactive' && <p role="alert" className="text-sm text-pretty">Esta conta foi desconectada do painel. Para voltar a usá-la, reconecte por aqui.</p>}
+          {login && <InstagramLogin accountId={acc.id} outcome={connection} quiet={acc.isActive && !expired} />}
+          {connection === 'failed' && !login && <p role="alert" className="text-destructive">O token não foi aceito. Confira a conta e as permissões na Meta.</p>}
+          {connection === 'ok' && <p role="status" className="text-sm">Acesso atualizado para esta conta.</p>}
           <form action={saveToken} className="flex flex-wrap gap-2">
             <Label htmlFor="token">Novo token da conta</Label>
             <Input id="token" name="token" type="password" autoComplete="off" required />
-            <Button type="submit">Validar e conectar</Button>
+            <Button type="submit" variant={login ? 'outline' : 'default'}>Validar e conectar</Button>
           </form>
           {live && <form action={doSubscribe} className="space-y-2">
             <Button type="submit" variant="outline" disabled={!acc.isActive}><RefreshCw/> Refazer inscrição de eventos</Button>

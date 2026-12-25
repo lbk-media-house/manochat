@@ -1,6 +1,6 @@
 # 0004. Uma conta e um tipo de login por instalação
 
-Decisão aceita. O limite de uma conta e a recusa de listas com várias contas foram substituídos pela decisão [0005](0005-varias-contas.md).
+Decisão aceita. O limite de uma conta e a recusa de listas com várias contas foram substituídos pela decisão [0005](0005-varias-contas.md). O recebimento manual da credencial deixou de ser o único caminho com a decisão [0007](0007-login-pelo-painel.md).
 
 O [login unificado da Meta](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/migration-guide) usa um token de usuário do sistema que pode dar acesso a várias contas. O ManoChat continua atendendo uma conta profissional por instalação e recebendo a credencial manualmente. O operador seleciona o tipo de login na instalação. Não há serviço OAuth para terceiros.
 

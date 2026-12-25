@@ -5,18 +5,21 @@ import { reviewLines, validReviewPhrases } from '@/lib/intent/phrases';
 import { z } from 'zod';
 import { randomBytes } from 'node:crypto';
 import { connectedMode, inviteHash, matchingInstallation, visitorId } from '@/lib/test-visitors';
-import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, ne, notInArray, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { identifyAll, subscribeAccount, type Owner } from '@/lib/ig/connection';
+import { identifyAll } from '@/lib/ig/connection';
+import { addAccounts, replaceToken, requestSync, subscribed } from '@/lib/ig/connect';
+import { authorizationUrl, CALLBACK_PATH, createLogin, LOGIN_COOKIE, LOGIN_SECONDS, loginId, panelUrl } from '@/lib/ig/oauth';
 import { decrypt, encrypt } from '@/lib/crypto';
-import { getBoss, QUEUE_SYNC_MEDIA } from '@/lib/queue/boss';
-import { logger } from '@/lib/logger';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 
 async function requireAuth() {
   const s = await getServerSession(authOptions);
   if (!s?.user) throw new Error('unauthorized');
+  return s.user;
 }
 
 const preferences = z.object({
@@ -41,28 +44,33 @@ export async function rotateToken(accountId: string, newToken: string) {
   if (!connectedMode()) throw new Error('Apenas para uma conta conectada');
   const [acc] = await db.select().from(accounts).where(eq(accounts.id, accountId));
   if (!acc || !matchingInstallation(acc)) throw new Error('Conta indisponível');
-  const names = new Map((await identifyAll(newToken)).map(owner => [owner.user_id, owner.username]));
-  if (!names.has(acc.igUserId)) throw new Error('O token pertence a outra conta.');
+  const owners = await identifyAll(newToken);
+  const authorizes = (account: typeof acc) => owners.some(owner => owner.user_id === account.igUserId);
+  if (!authorizes(acc)) throw new Error('O token pertence a outra conta.');
   const replaced = [acc];
   if (acc.igLogin === 'unified') {
     // O token do usuário do sistema pode atender várias contas. Revogar o antigo derrubaria as que ficassem com ele.
     const previous = decrypt(acc.igAccessToken);
     const others = await db.select().from(accounts).where(and(eq(accounts.isActive, true), ne(accounts.id, acc.id)));
-    replaced.push(...others.filter(other => names.has(other.igUserId) && decrypt(other.igAccessToken) === previous));
+    replaced.push(...others.filter(other => authorizes(other) && decrypt(other.igAccessToken) === previous));
   }
-  await db.transaction(async tx => {
-    for (const { id, igUserId, igAccessToken } of replaced) {
-      const saved = await tx.update(accounts).set({
-        igAccessToken: encrypt(newToken.trim()), igUsername: names.get(igUserId)!, isActive: true,
-        tokenExpiresAt: null, metricsAllowed: null, validatedAt: new Date(), updatedAt: new Date()
-      // Desconectar troca o token guardado. O que foi feito durante a consulta à Meta tem precedência.
-      }).where(and(eq(accounts.id, id), eq(accounts.igAccessToken, igAccessToken))).returning({ id: accounts.id });
-      if (id === acc.id && !saved.length) throw new Error('A conta mudou durante a troca. Tente de novo.');
-    }
-  });
+  await replaceToken(replaced, owners, newToken.trim(), null, acc.id);
   // O novo token pode trazer a permissão de métricas que faltava.
   if (process.env.MANOCHAT_MODE === 'live') for (const { id } of replaced) await requestSync(id);
   revalidatePath('/', 'layout');
+}
+
+export async function startLogin(accountId: string | null) {
+  const { email } = await requireAuth();
+  const id = loginId();
+  if (!id || !email || !z.string().uuid().nullable().safeParse(accountId).success) throw new Error('Login indisponível');
+  const [base] = await db.select().from(accounts).where(accountId ? eq(accounts.id, accountId) : undefined).limit(1);
+  if (!base || !matchingInstallation(base)) throw new Error('Login indisponível');
+  const { state, cookie } = createLogin(email, accountId);
+  (await cookies()).set(LOGIN_COOKIE, cookie, {
+    httpOnly: true, secure: panelUrl('/').protocol === 'https:', sameSite: 'lax', path: CALLBACK_PATH, maxAge: LOGIN_SECONDS
+  });
+  redirect(authorizationUrl(id, base.metaAppId, state));
 }
 
 const tokenInput = z.string().trim().min(1).max(4096);
@@ -88,25 +96,6 @@ export async function findAccounts(token: unknown) {
   return access.owners.map(owner => ({ id: owner.user_id, username: owner.username, connected: known.has(owner.user_id) }));
 }
 
-async function addAccounts(owners: Owner[], token: string) {
-  try {
-    return await db.transaction(async tx => {
-      const [base] = await tx.select().from(accounts).orderBy(asc(accounts.createdAt), asc(accounts.id)).limit(1);
-      if (!base || !matchingInstallation(base)) return [];
-      const rows = await tx.insert(accounts).values(owners.map(owner => ({
-        igLogin: base.igLogin, metaAppId: base.metaAppId, webhookVerifyToken: base.webhookVerifyToken,
-        igUserId: owner.user_id, igUsername: owner.username, igAccessToken: encrypt(token), validatedAt: new Date()
-      }))).onConflictDoNothing({ target: accounts.igUserId }).returning();
-      if (rows.length) await tx.insert(settings).values(rows.map(row => ({ accountId: row.id })));
-      return rows;
-    });
-  } catch {
-    // O erro do banco traz os valores da consulta, inclusive o verificador do webhook.
-    logger.error('Falha ao gravar as contas conectadas');
-    return null;
-  }
-}
-
 export async function connectAccounts(token: unknown, ids: unknown) {
   await requireAuth();
   const chosen = chosenIds.safeParse(ids);
@@ -125,26 +114,6 @@ export async function connectAccounts(token: unknown, ids: unknown) {
   }
   revalidatePath('/', 'layout');
   return { connected: added.map(account => account.igUsername), unsubscribed };
-}
-
-async function requestSync(accountId: string) {
-  try {
-    const boss = await getBoss();
-    // Vencido o prazo, a fila repete a tarefa sem interromper a primeira. Ele cobre a leitura inteira.
-    await boss.send(QUEUE_SYNC_MEDIA, { accountId }, { expireInSeconds: 3600, retryLimit: 1 });
-  } catch {
-    logger.warn({ accountId }, 'As publicações serão lidas na próxima sincronização');
-  }
-}
-
-async function subscribed(accountId: string, igUserId: string, token: string) {
-  try {
-    await subscribeAccount(igUserId, token);
-    return true;
-  } catch {
-    logger.warn({ accountId }, 'A Meta não confirmou a inscrição da conta');
-    return false;
-  }
 }
 
 export async function subscribe(accountId: string) {
