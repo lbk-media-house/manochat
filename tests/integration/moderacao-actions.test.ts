@@ -40,22 +40,22 @@ beforeEach(async () => {
 
 describe('findMediaByUrl', () => {
   it('resolve /p/ para um permalink guardado como /reel/ - o casamento é por shortcode', async () => {
-    const m = await findMediaByUrl('https://www.instagram.com/p/DemoPost101/');
+    const m = await findMediaByUrl(accountId, 'https://www.instagram.com/p/DemoPost101/');
     expect(m?.id).toBe('1000003');
   });
 
   it('link desconhecido devolve null', async () => {
-    expect(await findMediaByUrl('https://www.instagram.com/p/DemoPost103/')).toBeNull();
+    expect(await findMediaByUrl(accountId, 'https://www.instagram.com/p/DemoPost103/')).toBeNull();
   });
 
   it('texto que não é link devolve null', async () => {
-    expect(await findMediaByUrl('oi tudo bem')).toBeNull();
+    expect(await findMediaByUrl(accountId, 'oi tudo bem')).toBeNull();
   });
 });
 
 describe('enableModeration', () => {
   it('liga a moderação da publicação colada', async () => {
-    const res = await enableModeration('https://www.instagram.com/p/DemoPost101/');
+    const res = await enableModeration(accountId, 'https://www.instagram.com/p/DemoPost101/');
     expect(res.ok).toBe(true);
 
     const [row] = await db.select().from(moderatedMedia);
@@ -64,7 +64,7 @@ describe('enableModeration', () => {
   });
 
   it('link que não resolve devolve erro visível, não silêncio', async () => {
-    const res = await enableModeration('https://www.instagram.com/p/DemoPost103/');
+    const res = await enableModeration(accountId, 'https://www.instagram.com/p/DemoPost103/');
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.error).toContain('publicação');
     expect(await db.select().from(moderatedMedia)).toHaveLength(0);
@@ -72,7 +72,7 @@ describe('enableModeration', () => {
 
   it('religar um post desligado reaproveita a linha em vez de estourar', async () => {
     await db.insert(moderatedMedia).values({ mediaId: '1000003', accountId, enabled: false });
-    const res = await enableModeration('https://www.instagram.com/p/DemoPost101/');
+    const res = await enableModeration(accountId, 'https://www.instagram.com/p/DemoPost101/');
     expect(res.ok).toBe(true);
 
     const rows = await db.select().from(moderatedMedia);
@@ -84,7 +84,7 @@ describe('enableModeration', () => {
 describe('setModerationEnabled', () => {
   it('desliga sem apagar a linha', async () => {
     await db.insert(moderatedMedia).values({ mediaId: '1000003', accountId });
-    await setModerationEnabled('1000003', false);
+    await setModerationEnabled(accountId, '1000003', false);
     const [row] = await db.select().from(moderatedMedia);
     expect(row.enabled).toBe(false);
   });

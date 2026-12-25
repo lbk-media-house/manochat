@@ -1,5 +1,6 @@
 import { Demo } from '@/components/demo';
-import { db, events, keywords } from '@/lib/db';
+import { accounts, db, events, keywords } from '@/lib/db';
+import { selectedAccount } from '@/lib/accounts';
 import { sql, gte, eq, and, desc } from 'drizzle-orm';
 import { Activity, Send, AlertTriangle, Hash, BarChart3, TrendingUp, ShieldCheck } from 'lucide-react';
 import { StatCard } from '@/components/stat-card';
@@ -15,17 +16,23 @@ export default async function DashboardPage({ searchParams: searchParamsPromise 
   const searchParams = await searchParamsPromise;
   const range = parseRange(searchParams.range);
 
-  const [total] = await db.select({ c: sql<number>`count(*)::int` }).from(events).where(gte(events.receivedAt, range.since));
-  const [sent] = await db.select({ c: sql<number>`count(*)::int` }).from(events).where(and(gte(events.receivedAt, range.since), eq(events.status, 'matched_sent')));
-  const [failed] = await db.select({ c: sql<number>`count(*)::int` }).from(events).where(and(gte(events.receivedAt, range.since), eq(events.status, 'matched_failed')));
-  const [held] = await db.select({ c: sql<number>`count(*)::int` }).from(events).where(and(gte(events.receivedAt, range.since), eq(events.status, 'held')));
-  const [activeKw] = await db.select({ c: sql<number>`count(*)::int` }).from(keywords).where(eq(keywords.isActive, true));
+  const { selected, showAccount } = await selectedAccount();
+  const inRange = and(gte(events.receivedAt, range.since), selected ? eq(events.accountId, selected.id) : undefined);
+  const ofAccount = selected ? eq(keywords.accountId, selected.id) : undefined;
+
+  const [total] = await db.select({ c: sql<number>`count(*)::int` }).from(events).where(inRange);
+  const [sent] = await db.select({ c: sql<number>`count(*)::int` }).from(events).where(and(inRange, eq(events.status, 'matched_sent')));
+  const [failed] = await db.select({ c: sql<number>`count(*)::int` }).from(events).where(and(inRange, eq(events.status, 'matched_failed')));
+  const [held] = await db.select({ c: sql<number>`count(*)::int` }).from(events).where(and(inRange, eq(events.status, 'held')));
+  const [activeKw] = await db.select({ c: sql<number>`count(*)::int` }).from(keywords).where(and(ofAccount, eq(keywords.isActive, true)));
 
   const topKw = await db
-    .select({ id: keywords.id, term: keywords.primaryTerm, count: sql<number>`count(${events.id})::int` })
+    .select({ id: keywords.id, term: keywords.primaryTerm, account: accounts.igUsername, count: sql<number>`count(${events.id})::int` })
     .from(keywords)
+    .innerJoin(accounts, eq(accounts.id, keywords.accountId))
     .leftJoin(events, and(eq(events.matchedKeywordId, keywords.id), eq(events.status, 'matched_sent'), gte(events.dmSentAt, range.since)))
-    .groupBy(keywords.id, keywords.primaryTerm)
+    .where(ofAccount)
+    .groupBy(keywords.id, keywords.primaryTerm, accounts.igUsername)
     .orderBy(desc(sql`count(${events.id})`))
     .limit(5);
 
@@ -37,6 +44,7 @@ export default async function DashboardPage({ searchParams: searchParamsPromise 
       count(*)::int AS c
     FROM events
     WHERE received_at >= ${range.since.toISOString()}::timestamptz
+      ${selected ? sql`AND account_id = ${selected.id}` : sql``}
     GROUP BY 1
   `);
   const counts = new Array(bucketCount).fill(0);
@@ -80,6 +88,7 @@ export default async function DashboardPage({ searchParams: searchParamsPromise 
           <TableHeader>
             <TableRow>
               <TableHead className="px-0">Palavra</TableHead>
+              {showAccount && <TableHead>Conta</TableHead>}
               <TableHead className="px-0 text-right">Mensagens</TableHead>
             </TableRow>
           </TableHeader>
@@ -87,12 +96,13 @@ export default async function DashboardPage({ searchParams: searchParamsPromise 
             {topKw.filter(k => k.count > 0).map(k => (
               <TableRow key={k.id}>
                 <TableCell className="px-0">{k.term}</TableCell>
+                {showAccount && <TableCell className="text-muted-foreground">@{k.account}</TableCell>}
                 <TableCell className="px-0 text-right tabular-nums">{k.count}</TableCell>
               </TableRow>
             ))}
             {!topKw.some(k => k.count > 0) && (
               <TableRow>
-                <TableCell colSpan={2} className="py-4 text-center text-muted-foreground">Nenhuma DM enviada no período</TableCell>
+                <TableCell colSpan={showAccount ? 3 : 2} className="py-4 text-center text-muted-foreground">Nenhuma DM enviada no período</TableCell>
               </TableRow>
             )}
           </TableBody>

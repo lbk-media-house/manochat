@@ -1,15 +1,18 @@
 import { db, accounts, settings, users } from '@/lib/db';
 import { formatDateTime } from '@/lib/format-date';
 import { tokenRefreshEnabled } from '@/lib/ig/connection';
-import { eq, sql } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
+import Link from 'next/link';
+import { selectedAccount } from '@/lib/accounts';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import { Settings as SettingsIcon, AtSign, Sliders, ShieldOff } from 'lucide-react';
-import { updateSettings, rotateToken, revokeToken } from './actions';
+import { Settings as SettingsIcon, AtSign, Sliders, ShieldOff, Plus, RefreshCw } from 'lucide-react';
+import { updateSettings, rotateToken, revokeToken, subscribe } from './actions';
 import { TestVisitors } from '@/components/test-visitors';
 import { SecuritySection } from '@/components/security-section';
 import { Textarea } from '@/components/ui/textarea';
 import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { IntentModeField, ReviewPhrases } from '@/components/intent-settings';
@@ -19,17 +22,22 @@ import { Label } from '@/components/ui/label';
 
 export const dynamic = 'force-dynamic';
 
-export default async function SettingsPage({searchParams}: {searchParams:Promise<{connection?:string; saved?:string}>}) {
-  const { connection, saved } = await searchParams;
-  const [acc] = await db.select({
+export default async function SettingsPage({searchParams}: {searchParams:Promise<{account?:string; connection?:string; subscription?:string; saved?:string}>}) {
+  const { account: wanted, connection, subscription, saved } = await searchParams;
+  const all = await db.select({
     id: accounts.id, igLogin: accounts.igLogin, igUsername: accounts.igUsername, isActive: accounts.isActive,
     tokenExpiresAt: accounts.tokenExpiresAt,
     visitors: accounts.testVisitorIds, replies: accounts.testReplies, revision: accounts.testRevision,
     expired: sql<boolean>`coalesce(${accounts.tokenExpiresAt} <= now(), false)`,
     overdue: sql<boolean>`coalesce(${accounts.tokenExpiresAt} <= now() + interval '3 days',
-      ${accounts.updatedAt} < now() - interval '30 hours')`
-  }).from(accounts).limit(1);
+      ${accounts.updatedAt} < now() - interval '30 hours')`,
+    confirmed: sql<boolean>`coalesce(${accounts.validatedAt} > now() - interval '90 minutes', false)`
+  }).from(accounts).orderBy(asc(accounts.createdAt), asc(accounts.id));
+  const { selected } = await selectedAccount();
+  const acc = all.find(a => a.id === wanted) ?? all.find(a => a.id === selected?.id) ?? all[0];
   if (!acc) return <p>Nenhuma conta cadastrada. Execute o instalador.</p>;
+  const live = process.env.MANOCHAT_MODE === 'live';
+  const here = '/settings?account=' + acc.id;
   const automatic = tokenRefreshEnabled();
   const { expired, overdue } = acc;
   const [s] = await db.select().from(settings).where(eq(settings.accountId, acc.id)).limit(1);
@@ -57,7 +65,7 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
       reviewPhrases: formData.get('reviewPhrases'),
       conversationWindowH
     });
-    redirect('/settings?saved=ok');
+    redirect(here + '&saved=ok');
   }
 
   async function saveToken(formData: FormData) {
@@ -65,14 +73,21 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
     const t = formData.get('token')?.toString();
     if (!t) return;
     try { await rotateToken(acc.id, t); }
-    catch { redirect('/settings?connection=failed'); }
-    redirect('/settings?connection=ok');
+    catch { redirect(here + '&connection=failed'); }
+    redirect(here + '&connection=ok');
   }
 
   async function doRevoke() {
     'use server';
     await revokeToken(acc.id);
   }
+
+  async function doSubscribe() {
+    'use server';
+    redirect(here + '&subscription=' + (await subscribe(acc.id) ? 'ok' : 'failed'));
+  }
+
+  const state = (a: typeof acc) => !a.isActive ? 'Desativada' : a.expired ? 'Acesso vencido' : live && !a.confirmed ? 'Sem confirmação recente' : 'Ativa';
 
   return (
     <div className="space-y-6 max-w-2xl">
@@ -82,9 +97,27 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
         <TestVisitors key={acc.revision} accountId={acc.id} active={acc.isActive} visitors={acc.visitors} replies={acc.replies} revision={acc.revision} />
       )}
 
+      {live && (
+        <Card className="gap-4 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-semibold">Contas conectadas</h2>
+            <Button nativeButton={false} size="sm" variant="outline" render={<Link href="/settings/connect" />}><Plus/> Conectar contas</Button>
+          </div>
+          <ul className="divide-y divide-border text-sm">
+            {all.map(a => (
+              <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <Link href={'/settings?account=' + a.id} aria-current={a.id === acc.id ? 'true' : undefined}
+                  className={a.id === acc.id ? 'min-w-0 break-words font-medium' : 'min-w-0 break-words text-muted-foreground hover:text-foreground'}>@{a.igUsername}</Link>
+                <Badge variant={!a.isActive ? 'outline' : a.expired ? 'destructive' : 'secondary'}>{state(a)}</Badge>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       <Card className="gap-4 p-6">
         <h2 className="font-semibold flex items-center gap-2"><AtSign className="w-4 h-4 text-muted-foreground" /> Conta Instagram</h2>
-        <p className="text-sm break-words">@{acc.igUsername} / {!acc.isActive ? 'Desativada' : expired ? 'Acesso vencido' : 'Ativa'}</p>
+        <p className="text-sm break-words">@{acc.igUsername} / {state(acc)}</p>
         {process.env.MANOCHAT_MODE === 'demo' ? <p>Você está em uma demonstração local. Nenhuma mensagem sai desta instalação.</p> : <>
           {acc.isActive && !expired && (
             <p className="text-sm text-pretty">
@@ -107,6 +140,11 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
             <Input id="token" name="token" type="password" autoComplete="off" required />
             <Button type="submit">Validar e conectar</Button>
           </form>
+          {live && <form action={doSubscribe} className="space-y-2">
+            <Button type="submit" variant="outline" disabled={!acc.isActive}><RefreshCw/> Refazer inscrição de eventos</Button>
+            {subscription === 'ok' && <p role="status" className="text-sm">A Meta confirmou os eventos desta conta.</p>}
+            {subscription === 'failed' && <p role="alert" className="text-destructive text-sm text-pretty">A Meta não confirmou a inscrição. Confira as permissões do token e o webhook do app.</p>}
+          </form>}
           <form action={doRevoke}>
             <Button type="submit" variant="outline" disabled={!acc.isActive}><ShieldOff/> Desconectar localmente</Button>
             <p className="mt-2 text-sm">Isso interrompe os envios. Para revogar o acesso também no Instagram, remova a integração na Meta.</p>
@@ -116,12 +154,12 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
       <SecuritySection enabled={totpEnabled} remainingBackupCodes={backupRemaining} />
 
       <Card className="gap-0 p-6">
-        <form action={saveSettings} className="space-y-4">
-          <h2 className="font-semibold flex items-center gap-2"><Sliders className="w-4 h-4 text-muted-foreground" /> Comportamento global</h2>
+        <form key={acc.id} action={saveSettings} className="space-y-4">
+          <h2 className="font-semibold flex items-center gap-2"><Sliders className="w-4 h-4 text-muted-foreground" /> {all.length > 1 ? <span className="min-w-0 break-words">Comportamento de @{acc.igUsername}</span> : 'Comportamento global'}</h2>
           <div className="space-y-1.5">
             <Label htmlFor="cooldown">Intervalo por pessoa (horas)</Label>
             <Input id="cooldown" name="cooldown" type="number" min="0" max="720" defaultValue={s?.globalUserCooldownH ?? ''} placeholder="Desligado" className="w-32" />
-            <p className="text-sm text-pretty text-muted-foreground">O intervalo vale para todas as regras. Use zero ou deixe em branco para desativar.</p>
+            <p className="text-sm text-pretty text-muted-foreground">{all.length > 1 ? 'O intervalo vale para todas as regras desta conta.' : 'O intervalo vale para todas as regras.'} Use zero ou deixe em branco para desativar.</p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="defaultReply">Comentário público padrão</Label>

@@ -13,6 +13,7 @@ import { deleteKeyword, toggleActive } from './actions';
 
 export type KeywordRow = {
   id: string;
+  account: string;
   primaryTerm: string;
   variations: string[];
   dmMessage: string;
@@ -23,7 +24,7 @@ export type KeywordRow = {
   mediaShortcode: string | null;
 };
 
-type SortKey = 'palavra' | 'variacoes' | 'destino' | 'post' | 'enviadas' | 'ultimo' | 'ativo';
+type SortKey = 'palavra' | 'conta' | 'variacoes' | 'destino' | 'post' | 'enviadas' | 'ultimo' | 'ativo';
 type SortDir = 'asc' | 'desc';
 
 function SortableHead({
@@ -51,7 +52,7 @@ function SortableHead({
   );
 }
 
-export function KeywordsTable({ rows }: { rows: KeywordRow[] }) {
+export function KeywordsTable({ rows, showAccount }: { rows: KeywordRow[]; showAccount: boolean }) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: 'enviadas', dir: 'desc' });
 
@@ -77,6 +78,7 @@ export function KeywordsTable({ rows }: { rows: KeywordRow[] }) {
     const value = (r: (typeof filtered)[number]) => {
       switch (sort.key) {
         case 'palavra': return r.primaryTerm.toLowerCase();
+        case 'conta': return r.account.toLowerCase();
         case 'variacoes': return r.variations.join(', ').toLowerCase();
         case 'destino': return r.dest ? r.dest.display.toLowerCase() : '';
         case 'post': return r.mediaShortcode ? r.mediaShortcode.toLowerCase() : '';
@@ -112,6 +114,7 @@ export function KeywordsTable({ rows }: { rows: KeywordRow[] }) {
           <TableHeader>
             <TableRow className="bg-muted/50">
               <SortableHead label="Palavra" sortKey="palavra" sort={sort} onSort={handleSort} className="px-4" />
+              {showAccount && <SortableHead label="Conta" sortKey="conta" sort={sort} onSort={handleSort} />}
               <SortableHead label="Variações" sortKey="variacoes" sort={sort} onSort={handleSort} />
               <SortableHead label="Destino" sortKey="destino" sort={sort} onSort={handleSort} />
               <SortableHead label="Post" sortKey="post" sort={sort} onSort={handleSort} />
@@ -125,6 +128,7 @@ export function KeywordsTable({ rows }: { rows: KeywordRow[] }) {
             {visible.map((r) => (
               <TableRow key={r.id}>
                 <TableCell className="px-4 py-3 font-medium">{r.primaryTerm}</TableCell>
+                {showAccount && <TableCell>@{r.account}</TableCell>}
                 <TableCell className="text-muted-foreground">{r.variations.join(', ') || '-'}</TableCell>
                 <TableCell>
                   {r.dest
@@ -158,7 +162,7 @@ export function KeywordsTable({ rows }: { rows: KeywordRow[] }) {
             ))}
             {!visible.length && (
               <TableRow>
-                <TableCell colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                <TableCell colSpan={showAccount ? 9 : 8} className="px-4 py-8 text-center text-muted-foreground">
                   {rows.length ? 'Nenhuma keyword corresponde à busca' : 'Nenhuma keyword cadastrada'}
                 </TableCell>
               </TableRow>

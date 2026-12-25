@@ -1,6 +1,6 @@
 'use server';
 import { db, accounts, moderatedMedia, moderationActions } from '@/lib/db';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
@@ -16,28 +16,26 @@ async function requireAuth() {
 
 export type EnableResult = { ok: true } | { ok: false; error: string };
 
-export async function enableModeration(url: string): Promise<EnableResult> {
+export async function enableModeration(accountId: string, url: string): Promise<EnableResult> {
   await requireAuth();
 
-  const media = await findMediaByUrl(url);
+  const media = await findMediaByUrl(accountId, url);
   if (!media) {
     return { ok: false, error: 'Não achei essa publicação. Confira o link, ou rode a sincronização se o post for recente.' };
   }
 
-  const [acc] = await db.select().from(accounts).limit(1);
-  if (!acc) return { ok: false, error: 'Nenhuma conta configurada.' };
-
   await db.insert(moderatedMedia)
-    .values({ mediaId: media.id, accountId: acc.id, enabled: true })
+    .values({ mediaId: media.id, accountId, enabled: true })
     .onConflictDoUpdate({ target: [moderatedMedia.accountId, moderatedMedia.mediaId], set: { enabled: true } });
 
   revalidatePath('/moderation');
   return { ok: true };
 }
 
-export async function setModerationEnabled(mediaId: string, enabled: boolean) {
+export async function setModerationEnabled(accountId: string, mediaId: string, enabled: boolean) {
   await requireAuth();
-  await db.update(moderatedMedia).set({ enabled }).where(eq(moderatedMedia.mediaId, mediaId));
+  await db.update(moderatedMedia).set({ enabled })
+    .where(and(eq(moderatedMedia.accountId, accountId), eq(moderatedMedia.mediaId, mediaId)));
   revalidatePath('/moderation');
 }
 
