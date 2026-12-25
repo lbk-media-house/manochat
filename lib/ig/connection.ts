@@ -3,11 +3,13 @@ import { graphBase, instagramLogin, LoginConfigError } from './login';
 import { z } from 'zod';
 
 const owner = z.object({user_id: z.string().regex(/^\d+$/), username: z.string().min(1).max(64)});
+export type Owner = z.infer<typeof owner>;
 const assigned = z.object({
-  data: z.tuple([z.object({ id: z.string().regex(/^[1-9][0-9]{0,31}$/), username: owner.shape.username })]),
-  paging: z.object({ next: z.never().optional(), previous: z.never().optional() }).optional(),
+  data: z.array(z.object({ id: z.string().regex(/^[1-9][0-9]{0,31}$/), username: owner.shape.username })),
+  paging: z.object({ next: z.string().optional(), previous: z.string().optional() }).optional(),
   error: z.never().optional()
 });
+const MAX_PAGES = 20;
 
 export async function graphRequest(path: string, token: string, method: 'GET' | 'POST' = 'GET') {
   if (!connectedMode()) throw new Error('Conexão desativada');
@@ -23,20 +25,41 @@ export async function graphRequest(path: string, token: string, method: 'GET' | 
   return response.json() as Promise<unknown>;
 }
 
-export async function identify(token: string, expected?: string) {
+// O login direto autoriza uma conta por token. No unificado, /me é o usuário do sistema e a lista pode ter várias.
+export async function identifyAll(token: string): Promise<Owner[]> {
   if (!token.trim() || token.length > 4096) throw new Error('Token inválido');
-  let account: z.infer<typeof owner>;
-  if (instagramLogin() === 'unified') {
-    // /me é o usuário do sistema. Nunca escolha a primeira de várias contas.
-    const result = assigned.safeParse(await graphRequest('me/assigned_instagram_accounts?fields=id,username', token.trim()));
-    if (!result.success) throw new LoginConfigError('Autorize uma única conta profissional no login unificado.');
-    const [{ id, username }] = result.data.data;
-    account = { user_id: id, username };
-  } else {
-    account = z.union([owner, z.object({data: z.tuple([owner])}).transform(r => r.data[0])])
-      .parse(await graphRequest('me?fields=user_id,username', token.trim()));
+  if (instagramLogin() !== 'unified') {
+    return [z.union([owner, z.object({data: z.tuple([owner])}).transform(r => r.data[0])])
+      .parse(await graphRequest('me?fields=user_id,username', token.trim()))];
   }
-  if (expected && account.user_id !== expected) throw new Error('O token pertence a outra conta.');
+  const found = new Map<string, Owner>();
+  let next: string | undefined = 'me/assigned_instagram_accounts?fields=id,username';
+  for (let page = 0; next; page++) {
+    if (page === MAX_PAGES) throw invalidList();
+    const body: unknown = await graphRequest(next, token.trim());
+    const result = assigned.safeParse(body);
+    if (!result.success || (page === 0 && result.data.paging?.previous)) throw invalidList();
+    for (const { id, username } of result.data.data) {
+      if (found.has(id)) throw invalidList();
+      found.set(id, { user_id: id, username });
+    }
+    next = result.data.paging?.next;
+  }
+  if (!found.size) throw invalidList();
+  return [...found.values()];
+}
+
+const invalidList = () => new LoginConfigError('A Meta não informou uma lista válida de contas profissionais para este token.');
+
+export async function identify(token: string, expected?: string) {
+  const found = await identifyAll(token);
+  if (!expected) {
+    // Nunca escolha a primeira de várias contas.
+    if (found.length > 1) throw new LoginConfigError('Autorize uma única conta profissional neste token.');
+    return found[0];
+  }
+  const account = found.find(item => item.user_id === expected);
+  if (!account) throw new Error('O token pertence a outra conta.');
   return account;
 }
 

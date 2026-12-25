@@ -1,24 +1,49 @@
-import { accounts, db, igMedia } from '@/lib/db';
+import { accounts, db, igMedia, type Account } from '@/lib/db';
 import { connectedMode, matchingInstallation } from '@/lib/test-visitors';
 import { decrypt, encrypt } from '@/lib/crypto';
-import { and, eq, sql } from 'drizzle-orm';
-import { graphRequest, identify, refreshAccessToken, tokenRefreshEnabled } from './connection';
+import { and, asc, eq } from 'drizzle-orm';
+import { logger } from '@/lib/logger';
+import { graphRequest, identify, refreshAccessToken, subscribeAccount, tokenRefreshEnabled } from './connection';
 import { accountNode } from './login';
 import { parseMediaPage } from './media-sync';
 
-async function activeAccount() {
-  const rows = await db.select().from(accounts).limit(2);
-  const account = rows[0];
-  return rows.length === 1 && matchingInstallation(account) && account.isActive && /^\d+$/.test(account.igUserId) ? account : null;
+async function activeAccounts() {
+  const rows = await db.select().from(accounts).where(eq(accounts.isActive, true)).orderBy(asc(accounts.createdAt), asc(accounts.id));
+  return rows.filter(account => matchingInstallation(account) && /^\d+$/.test(account.igUserId));
+}
+
+// A falha de uma conta não impede as outras. O primeiro erro sobe depois que todas foram atendidas.
+async function eachAccount<T>(rows: Account[], run: (account: Account) => Promise<T>) {
+  const results: T[] = [];
+  const failures: unknown[] = [];
+  for (const account of rows) {
+    try {
+      results.push(await run(account));
+    } catch (error) {
+      failures.push(error);
+      logger.warn({ accountId: account.id }, 'Falha na manutenção de uma conta');
+    }
+  }
+  if (failures.length) throw failures[0];
+  return results;
+}
+
+async function eachConnected<T>(run: (account: Account, token: string) => Promise<T>) {
+  const rows = await activeAccounts();
+  if (!rows.length) throw new Error('Conta indisponível');
+  return eachAccount(rows, async account => run(account, await validate(account)));
 }
 
 const DAY_MS = 86400000;
 
 export async function renewTokenIfDue() {
   if (!tokenRefreshEnabled()) return false;
-  const account = await activeAccount();
+  return (await eachAccount(await activeAccounts(), renew)).includes(true);
+}
+
+async function renew(account: Account) {
   const now = Date.now();
-  if (!account || now - account.updatedAt.getTime() < DAY_MS) return false;
+  if (now - account.updatedAt.getTime() < DAY_MS) return false;
   if (account.tokenExpiresAt) {
     const remaining = account.tokenExpiresAt.getTime() - now;
     if (remaining <= 0 || remaining > 10 * DAY_MS) return false;
@@ -39,24 +64,33 @@ export async function renewTokenIfDue() {
   // A desconexão ou troca manual durante as chamadas à Meta tem precedência.
   const saved = await db.update(accounts).set({
     igAccessToken: encrypt(next.access_token), igUsername: owner.username,
-    tokenExpiresAt: expires, updatedAt: new Date()
+    tokenExpiresAt: expires, validatedAt: new Date(), updatedAt: new Date()
   }).where(unchanged).returning({ id: accounts.id });
   return saved.length === 1;
 }
 
-export async function validateAccount() {
-  const account = await activeAccount();
-  if (!account) throw new Error('Conta indisponível');
+async function validate(account: Account) {
   const token = decrypt(account.igAccessToken);
   await identify(token, account.igUserId);
-  await db.execute(sql`insert into ops_heartbeat (name, at) values ('instagram', now())
-    on conflict (name) do update set at = now()`);
-  return {account, token};
+  await db.update(accounts).set({ validatedAt: new Date() })
+    .where(and(eq(accounts.id, account.id), eq(accounts.igAccessToken, account.igAccessToken)));
+  return token;
+}
+
+export async function validateAccounts() {
+  await eachConnected(async () => undefined);
+}
+
+export async function subscribeAccounts(comments?: boolean) {
+  await eachConnected((account, token) => subscribeAccount(account.igUserId, token, comments));
 }
 
 export async function syncMedia() {
   if (!connectedMode()) throw new Error('Sincronização exige modo conectado.');
-  const {account, token} = await validateAccount();
+  await eachConnected(syncAccountMedia);
+}
+
+async function syncAccountMedia(account: Account, token: string) {
   let url: string | null = accountNode(account.igUserId) + '/media?limit=50&fields=id,permalink,media_type,caption,timestamp';
   for (let page = 0; url && page < 60; page++) {
     const body = await graphRequest(url, token);

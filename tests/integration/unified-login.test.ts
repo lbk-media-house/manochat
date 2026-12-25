@@ -2,14 +2,14 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createHmac, randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { NextRequest } from 'next/server';
-import { accounts, db, events, keywords } from '@/lib/db';
+import { accounts, db, events, keywords, settings } from '@/lib/db';
 import { decrypt } from '@/lib/crypto';
-import { syncMedia, validateAccount } from '@/lib/ig/maintenance';
+import { syncMedia, validateAccounts } from '@/lib/ig/maintenance';
 import { POST } from '@/app/api/webhook/meta/route';
 import { GET as health } from '@/app/api/health/route';
 import { rotateToken, saveTestVisitors } from '@/app/(admin)/settings/actions';
 import { processEvent } from '@/worker/handlers/process-event';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => ({ user: {} })) }));
@@ -21,7 +21,7 @@ const visitor = '42';
 const secret = randomBytes(32).toString('hex');
 const request = vi.fn();
 const account = async () => (await db.select().from(accounts))[0];
-function setup(login = 'unified', assets = [owner]) {
+function setup(login = 'unified', assets = [owner], mode = 'test') {
   // O cadastro usa o banco descartável e um transporte sem acesso à rede externa.
   return spawnSync(process.execPath, ['--import','tsx','-e',`
     global.fetch = async (url) => {
@@ -32,7 +32,7 @@ function setup(login = 'unified', assets = [owner]) {
   `], {
     env: {
       NODE_ENV:'test', DOTENV_CONFIG_PATH:'/dev/null', DATABASE_URL:process.env.DATABASE_URL,
-      MANOCHAT_MODE:'test', MANOCHAT_IG_LOGIN:login, MASTER_KEY:process.env.MASTER_KEY,
+      MANOCHAT_MODE:mode, MANOCHAT_IG_LOGIN:login, MASTER_KEY:process.env.MASTER_KEY,
       META_APP_ID:'10002', IG_WEBHOOK_VERIFY_TOKEN:secret, IG_ACCESS_TOKEN:'synthetic',
       ADMIN_EMAIL:'admin@example.org', ADMIN_PASSWORD:randomBytes(24).toString('hex')
     },
@@ -65,7 +65,7 @@ it('recusa contas múltiplas no cadastro e impede a troca do login sobre a mesma
   expect(setup('instagram').status).toBe(1);
   expect(await account()).toEqual(row);
   vi.stubEnv('MANOCHAT_IG_LOGIN','instagram');
-  await expect(validateAccount()).rejects.toThrow();
+  await expect(validateAccounts()).rejects.toThrow();
   await expect(rotateToken(row.id,'outro')).rejects.toThrow();
   expect(request).not.toHaveBeenCalled();
 });
@@ -91,7 +91,7 @@ it('valida a troca, a saúde e a leitura de mídia sem compartilhar credenciais 
     vi.stubEnv('MANOCHAT_IG_LOGIN','instagram');
     expect((await health()).status).toBe(503);
   } finally {
-    await db.execute(sql`delete from ops_heartbeat where name in ('worker','instagram')`);
+    await db.execute(sql`delete from ops_heartbeat where name = 'worker'`);
   }
 });
 
@@ -121,4 +121,23 @@ it('processa uma única DM autorizada com webhook assinado, mesmo com entrega re
   expect(url).toBe('https://graph.facebook.com/v27.0/' + owner.id + '/messages');
   expect(JSON.parse(init.body).recipient).toEqual({id:visitor});
   expect(await db.select().from(events)).toMatchObject([{status:'matched_sent',metaDmMessageId:'resposta'}]);
+});
+
+it('cadastra todas as contas do token no ambiente real e mantém as existentes ao repetir o instalador', async () => {
+  const second = {id:'100',username:'segunda_conta'};
+  expect(setup('unified',[owner,second],'live').status).toBe(0);
+  const rows = await db.select().from(accounts);
+  expect(rows.map(row => row.igUserId).sort()).toEqual([second.id,owner.id].sort());
+  for (const row of rows) {
+    expect(row).toMatchObject({isActive:true,testVisitorIds:null,metaAppId:'10002',webhookVerifyToken:secret});
+    expect(decrypt(row.igAccessToken)).toBe('synthetic');
+    expect(row.validatedAt).toBeInstanceOf(Date);
+  }
+  expect(await db.select().from(settings)).toHaveLength(2);
+  expect(await db.select().from(keywords)).toHaveLength(0);
+  expect(setup('unified',[owner],'live').status).toBe(0);
+  expect(await db.select().from(accounts)).toEqual(rows);
+  // Uma única conta fora do padrão da instalação impede o início.
+  await db.update(accounts).set({igLogin:'instagram'}).where(eq(accounts.igUserId,second.id));
+  expect(setup('unified',[owner],'live').status).toBe(1);
 });

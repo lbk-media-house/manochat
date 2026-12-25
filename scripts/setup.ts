@@ -5,7 +5,7 @@ import {sql} from 'drizzle-orm';
 import {db, accounts, users, settings, keywords} from '@/lib/db';
 import {encrypt, decrypt} from '@/lib/crypto';
 import {instagramLogin, LoginConfigError} from '@/lib/ig/login';
-import {identify, tokenRefreshEnabled, RefreshConfigError} from '@/lib/ig/connection';
+import {identify, identifyAll, tokenRefreshEnabled, RefreshConfigError} from '@/lib/ig/connection';
 import {readRetention, RetentionConfigError} from '@/worker/retention';
 
 async function setup() {
@@ -18,18 +18,18 @@ async function setup() {
   const key = z.string().regex(/^[a-f0-9]{64}$/i).parse(process.env.MASTER_KEY);
   const verify = z.string().min(32).parse(process.env.IG_WEBHOOK_VERIFY_TOKEN);
   const appId = demo ? 'demo' : z.string().regex(/^\d+$/).parse(process.env.META_APP_ID);
-  const rows = await db.select().from(accounts).limit(2);
-  const current = rows[0];
-  if (rows.length > 1 || (current && (current.metaAppId !== appId || current.igLogin !== igLogin ||
-      (current.testVisitorIds !== null) !== (mode === 'test') || (current.igUserId === 'demo') !== demo))) {
+  const rows = await db.select().from(accounts);
+  // Várias contas dividem o app, o login e o modo. Demonstração e teste atendem uma só.
+  if ((mode !== 'live' && rows.length > 1) || rows.some(row => row.metaAppId !== appId || row.igLogin !== igLogin ||
+      (row.testVisitorIds !== null) !== (mode === 'test') || (row.igUserId === 'demo') !== demo)) {
     throw new LoginConfigError('Esta base já está associada a outra instalação. Confira o app, o login e o modo.');
   }
-  if (current) decrypt(current.igAccessToken);
+  for (const row of rows) decrypt(row.igAccessToken);
   const newToken = process.env.IG_ACCESS_TOKEN?.trim();
   const token = demo ? crypto.randomUUID() : newToken;
-  const identity = demo ? { user_id: 'demo', username:'conta_exemplo' } :
-    !current && token ? await identify(token) : null;
-  if (!current && !identity) throw new Error('Token inicial necessário');
+  const identities = rows.length || !token ? [] : demo ? [{ user_id: 'demo', username:'conta_exemplo' }] :
+    mode === 'test' ? [await identify(token)] : await identifyAll(token);
+  if (!rows.length && !identities.length) throw new Error('Token inicial necessário');
   const admin = await db.select({id:users.id}).from(users).limit(1);
   await db.transaction(async tx => {
     if (!admin.length) {
@@ -38,16 +38,15 @@ async function setup() {
       if (password === key) throw new Error('Use valores independentes');
       await tx.insert(users).values({email, name:'Administrador', passwordHash:await bcrypt.hash(password,12)});
     }
-    if (!current && identity && token) {
+    for (const identity of identities) {
       const [account] = await tx.insert(accounts).values({igLogin, igUserId:identity.user_id,
-        igUsername:identity.username, igAccessToken:encrypt(token), tokenExpiresAt:null,
+        igUsername:identity.username, igAccessToken:encrypt(token!), tokenExpiresAt:null, validatedAt:new Date(),
         testVisitorIds:mode === 'test' ? [] : null, metaAppId:appId, webhookVerifyToken:verify}).returning();
       await tx.insert(settings).values({accountId:account.id});
       if (demo) await tx.insert(keywords).values({accountId:account.id, primaryTerm:'guia',
         dmMessage:'Seu guia de exemplo está em https://example.org/guia', fuzzyEnabled:false});
-    } else if (current && current.webhookVerifyToken !== verify) {
-      await tx.update(accounts).set({webhookVerifyToken:verify});
     }
+    if (rows.some(row => row.webhookVerifyToken !== verify)) await tx.update(accounts).set({webhookVerifyToken:verify});
     await tx.execute(sql`create table if not exists ops_heartbeat (name text primary key, at timestamptz not null default now())`);
   });
 }
