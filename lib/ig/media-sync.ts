@@ -7,12 +7,16 @@ export interface ParsedMedia {
   mediaType: string | null;
   caption: string | null;
   postedAt: Date | null;
+  likes: number | null;
+  comments: number | null;
 }
 
 interface MediaPage {
   items: ParsedMedia[];
   nextUrl: string | null;
 }
+
+const count = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0 ? value as number : null;
 
 export function parseMediaPage(json: unknown): MediaPage {
   const body = (json ?? {}) as { data?: unknown; paging?: { next?: unknown } };
@@ -36,7 +40,9 @@ export function parseMediaPage(json: unknown): MediaPage {
       shortcode,
       mediaType: typeof r.media_type === 'string' ? r.media_type : null,
       caption: typeof r.caption === 'string' ? r.caption : null,
-      postedAt: timestamp && !Number.isNaN(timestamp.getTime()) ? timestamp : null
+      postedAt: timestamp && !Number.isNaN(timestamp.getTime()) ? timestamp : null,
+      likes: count(r.like_count),
+      comments: count(r.comments_count)
     });
   }
 
