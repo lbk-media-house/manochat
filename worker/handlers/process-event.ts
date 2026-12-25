@@ -275,7 +275,9 @@ export async function processEvent(eventId: string): Promise<void> {
   const publicText = matched.replyText || setting?.defaultReplyText;
   if (!testing && publicText && event.eventType === 'comment' && event.metaObjectId) {
     try {
-      await postCommentOnMedia(event.metaObjectId, publicText, accessToken);
+      // A regra vale pela publicação original. A resposta pública sai no anúncio em que a pessoa comentou.
+      const adMedia = (event.rawPayload as { value?: { ad_media_id?: unknown } } | null)?.value?.ad_media_id;
+      await postCommentOnMedia(typeof adMedia === 'string' ? adMedia : event.metaObjectId, publicText, accessToken);
       await db.update(eventsTable).set({ replySentAt: new Date() }).where(eq(eventsTable.id, eventId));
     } catch (err) {
       logger.warn({ err, eventId }, 'public reply failed (non-fatal)');
