@@ -6,6 +6,7 @@ import { processEvent } from './handlers/process-event';
 import { LoginConfigError } from '@/lib/ig/login';
 import { tokenRefreshEnabled, RefreshConfigError } from '@/lib/ig/connection';
 import { renewTokenIfDue, syncMedia, validateAccount } from '@/lib/ig/maintenance';
+import { resumeRateLimited } from './rate-limit';
 import { prune, readRetention, RetentionConfigError } from './retention';
 import { logger } from '@/lib/logger';
 
@@ -25,6 +26,8 @@ async function heartbeat() {
 async function reconcilePending() {
   try {
     const boss = await getBoss();
+    const resumed = await resumeRateLimited();
+    if (resumed) logger.info({ count: resumed }, 'reconciler: resuming events after the rate limit');
     const stale = new Date(Date.now() - 30_000);
     const rows = await db.select({ id: events.id })
       .from(events)

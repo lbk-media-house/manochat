@@ -32,7 +32,7 @@ Uma regra geral pode alcançar comentários em várias publicações e mensagens
 
 Comece com um termo exclusivo, uma conta de teste autorizada e uma mensagem privada curta. Uma resposta pública configurada é um comentário visível na publicação após o envio privado. Confira também o padrão em **Configurações**. Deixe os dois campos vazios se quiser só a mensagem privada.
 
-Respeite os limites da Meta. Um envio marcado como concluído indica a resposta da API ou do simulador, sem confirmação de leitura.
+Respeite os limites da Meta. Quando ela recusa um envio por excesso, a conta entra em pausa por 15 minutos e os pedidos aparecem em **Eventos** como `rate_limited`. O worker tenta de novo por até 24 horas após o recebimento. Depois desse prazo o pedido fica sem envio. Um envio marcado como concluído indica a resposta da API ou do simulador, sem confirmação de leitura.
 
 Em **Configurações**, ajuste o intervalo por usuário, a janela de conversa e o segundo fator. Guarde os códigos de recuperação em local protegido. A interface exibe horários de São Paulo.
 
