@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { getBoss, QUEUE_PROCESS_EVENT } from '@/lib/queue/boss';
+import { getBoss, QUEUE_PROCESS_EVENT, QUEUE_SYNC_MEDIA } from '@/lib/queue/boss';
 import { db, events } from '@/lib/db';
 import { eq, lt, and, sql } from 'drizzle-orm';
 import { processEvent } from './handlers/process-event';
@@ -53,6 +53,11 @@ async function main() {
       await processEvent(eventId);
     }
   });
+  if (process.env.MANOCHAT_MODE === 'live') {
+    await boss.work(QUEUE_SYNC_MEDIA, async jobs => {
+      for (const job of jobs) await syncMedia((job.data as { accountId: string }).accountId);
+    });
+  }
   logger.info('worker started, listening for jobs');
 
   await reconcilePending();

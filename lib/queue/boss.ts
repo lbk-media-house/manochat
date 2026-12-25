@@ -3,6 +3,7 @@ import PgBoss from 'pg-boss';
 let boss: PgBoss | null = null;
 
 export const QUEUE_PROCESS_EVENT = 'process-event';
+export const QUEUE_SYNC_MEDIA = 'sync-media';
 
 export async function getBoss(): Promise<PgBoss> {
   if (boss) return boss;
@@ -16,5 +17,6 @@ export async function getBoss(): Promise<PgBoss> {
   });
   await boss.start();
   await boss.createQueue(QUEUE_PROCESS_EVENT);
+  await boss.createQueue(QUEUE_SYNC_MEDIA);
   return boss;
 }

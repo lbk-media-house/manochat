@@ -28,8 +28,8 @@ async function eachAccount<T>(rows: Account[], run: (account: Account) => Promis
   return results;
 }
 
-async function eachConnected<T>(run: (account: Account, token: string) => Promise<T>) {
-  const rows = await activeAccounts();
+async function eachConnected<T>(run: (account: Account, token: string) => Promise<T>, only?: string) {
+  const rows = (await activeAccounts()).filter(account => !only || account.id === only);
   if (!rows.length) throw new Error('Conta indisponível');
   return eachAccount(rows, async account => run(account, await validate(account)));
 }
@@ -85,9 +85,9 @@ export async function subscribeAccounts(comments?: boolean) {
   await eachConnected((account, token) => subscribeAccount(account.igUserId, token, comments));
 }
 
-export async function syncMedia() {
+export async function syncMedia(accountId?: string) {
   if (!connectedMode()) throw new Error('Sincronização exige modo conectado.');
-  await eachConnected(syncAccountMedia);
+  await eachConnected(syncAccountMedia, accountId);
 }
 
 async function syncAccountMedia(account: Account, token: string) {

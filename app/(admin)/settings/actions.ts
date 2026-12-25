@@ -5,10 +5,12 @@ import { reviewLines, validReviewPhrases } from '@/lib/intent/phrases';
 import { z } from 'zod';
 import { randomBytes } from 'node:crypto';
 import { connectedMode, inviteHash, matchingInstallation, visitorId } from '@/lib/test-visitors';
-import { and, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { identify } from '@/lib/ig/connection';
-import { encrypt } from '@/lib/crypto';
+import { identifyAll, subscribeAccount } from '@/lib/ig/connection';
+import { decrypt, encrypt } from '@/lib/crypto';
+import { getBoss, QUEUE_SYNC_MEDIA } from '@/lib/queue/boss';
+import { logger } from '@/lib/logger';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 
@@ -39,13 +41,98 @@ export async function rotateToken(accountId: string, newToken: string) {
   if (!connectedMode()) throw new Error('Apenas para uma conta conectada');
   const [acc] = await db.select().from(accounts).where(eq(accounts.id, accountId));
   if (!acc || !matchingInstallation(acc)) throw new Error('Conta indisponível');
-  const owner = await identify(newToken, acc.igUserId);
-  await db.update(accounts).set({
-    igAccessToken: encrypt(newToken.trim()), igUsername:owner.username, isActive:true,
-    tokenExpiresAt: null,
-    updatedAt: new Date()
-  }).where(eq(accounts.id, accountId));
-  revalidatePath('/settings');
+  const names = new Map((await identifyAll(newToken)).map(owner => [owner.user_id, owner.username]));
+  if (!names.has(acc.igUserId)) throw new Error('O token pertence a outra conta.');
+  const replaced = [acc];
+  if (acc.igLogin === 'unified') {
+    // O token do usuário do sistema pode atender várias contas. Revogar o antigo derrubaria as que ficassem com ele.
+    const previous = decrypt(acc.igAccessToken);
+    const others = await db.select().from(accounts).where(and(eq(accounts.isActive, true), ne(accounts.id, acc.id)));
+    replaced.push(...others.filter(other => names.has(other.igUserId) && decrypt(other.igAccessToken) === previous));
+  }
+  await db.transaction(async tx => {
+    for (const { id, igUserId } of replaced) {
+      await tx.update(accounts).set({
+        igAccessToken: encrypt(newToken.trim()), igUsername: names.get(igUserId)!, isActive: true,
+        tokenExpiresAt: null, validatedAt: new Date(), updatedAt: new Date()
+      }).where(eq(accounts.id, id));
+    }
+  });
+  revalidatePath('/', 'layout');
+}
+
+const tokenInput = z.string().trim().min(1).max(4096);
+const chosenIds = z.array(z.string().regex(/^\d{1,32}$/)).min(1).max(500);
+
+async function authorized(token: unknown) {
+  if (process.env.MANOCHAT_MODE !== 'live') return null;
+  const parsed = tokenInput.safeParse(token);
+  if (!parsed.success) return null;
+  try {
+    return { token: parsed.data, owners: await identifyAll(parsed.data) };
+  } catch {
+    // A resposta da Meta pode reproduzir a credencial.
+    return null;
+  }
+}
+
+export async function findAccounts(token: unknown) {
+  await requireAuth();
+  const access = await authorized(token);
+  if (!access) return null;
+  const known = new Set((await db.select({ igUserId: accounts.igUserId }).from(accounts)).map(row => row.igUserId));
+  return access.owners.map(owner => ({ id: owner.user_id, username: owner.username, connected: known.has(owner.user_id) }));
+}
+
+export async function connectAccounts(token: unknown, ids: unknown) {
+  await requireAuth();
+  const chosen = chosenIds.safeParse(ids);
+  const access = chosen.success ? await authorized(token) : null;
+  if (!chosen.success || !access) return null;
+  const owners = access.owners.filter(owner => chosen.data.includes(owner.user_id));
+  if (owners.length !== new Set(chosen.data).size) return null;
+
+  const added = await db.transaction(async tx => {
+    const [base] = await tx.select().from(accounts).orderBy(asc(accounts.createdAt), asc(accounts.id)).limit(1);
+    if (!base || !matchingInstallation(base)) return [];
+    const rows = await tx.insert(accounts).values(owners.map(owner => ({
+      igLogin: base.igLogin, metaAppId: base.metaAppId, webhookVerifyToken: base.webhookVerifyToken,
+      igUserId: owner.user_id, igUsername: owner.username, igAccessToken: encrypt(access.token), validatedAt: new Date()
+    }))).onConflictDoNothing({ target: accounts.igUserId }).returning();
+    if (rows.length) await tx.insert(settings).values(rows.map(row => ({ accountId: row.id })));
+    return rows;
+  });
+
+  const unsubscribed: string[] = [];
+  for (const account of added) {
+    if (!await subscribed(account.id, account.igUserId, access.token)) unsubscribed.push(account.igUsername);
+    try {
+      const boss = await getBoss();
+      await boss.send(QUEUE_SYNC_MEDIA, { accountId: account.id }, { expireInSeconds: 600 });
+    } catch {
+      logger.warn({ accountId: account.id }, 'As publicações serão lidas na próxima sincronização');
+    }
+  }
+  revalidatePath('/', 'layout');
+  return { connected: added.map(account => account.igUsername), unsubscribed };
+}
+
+async function subscribed(accountId: string, igUserId: string, token: string) {
+  try {
+    await subscribeAccount(igUserId, token);
+    return true;
+  } catch {
+    logger.warn({ accountId }, 'A Meta não confirmou a inscrição da conta');
+    return false;
+  }
+}
+
+export async function subscribe(accountId: string) {
+  await requireAuth();
+  if (process.env.MANOCHAT_MODE !== 'live' || !z.string().uuid().safeParse(accountId).success) return false;
+  const [account] = await db.select().from(accounts).where(and(eq(accounts.id, accountId), eq(accounts.isActive, true)));
+  if (!account || !matchingInstallation(account)) return false;
+  return subscribed(account.id, account.igUserId, decrypt(account.igAccessToken));
 }
 
 export async function revokeToken(accountId: string) {
