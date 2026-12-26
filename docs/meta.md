@@ -1,6 +1,6 @@
 # Criar o aplicativo e conectar o Instagram
 
-O ManoChat aceita o **login unificado** e o **login direto do Instagram**. Este guia atende quem administra uma ou mais contas profissionais e quer hospedar a aplicação. A conta entra por um token gerado na Meta ou, depois da instalação, pelo [login no painel](#9-ative-o-login-pelo-painel). Não há cadastro público de clientes.
+O ManoChat aceita o **login unificado** e o **login direto do Instagram**. Este guia atende quem administra uma ou mais contas profissionais e quer hospedar a aplicação. Você instala, confirma o webhook e conecta a conta no painel, pelo [login do Instagram](#9-ative-o-login-pelo-painel) ou com um token gerado na Meta. Não há cadastro público de clientes.
 
 Para testar só com visitantes autorizados, siga o [guia de homologação](testes.md). Os comandos de instalação e inscrição abaixo são para o ambiente normal.
 
@@ -30,28 +30,30 @@ Sem a permissão de métricas, o painel ainda mostra seguidores, curtidas e come
 
 ## 3. Autorize a conta e separe as credenciais
 
-Para testar em desenvolvimento, abra **Gerar tokens de acesso**. Convide a conta profissional como **Testador do Instagram** em **Funções** ou **Adicionar conta**. Entre com essa conta no Instagram pelo navegador. Aceite o convite do app correto em **Configurações > Permissões do site > Apps e sites > Convites de testador**. Volte ao painel e clique em **Gerar token** ao lado da conta. Confirme o login e guarde a credencial quando aparecer.
+Para testar em desenvolvimento, convide a conta profissional como **Testador do Instagram** em **Funções** ou **Adicionar conta**. Entre com essa conta no Instagram pelo navegador. Aceite o convite do app correto em **Configurações > Permissões do site > Apps e sites > Convites de testador**. Com o [login pelo painel](#9-ative-o-login-pelo-painel), basta isso. Sem ele, abra **Gerar tokens de acesso**, clique em **Gerar token** ao lado da conta, confirme o login e guarde a credencial quando aparecer.
 
-Autorize só as contas que o ManoChat deve atender. O token do login unificado pode liberar várias, e a primeira instalação `live` cadastra **todas** elas. A homologação aceita uma única conta e recusa um token que alcance outras. No login direto, cada token libera uma conta. Ao trocar o token, confirme que ele foi emitido pelo mesmo app e inclui a mesma conta.
+Autorize só as contas que o ManoChat deve atender. O token do login unificado pode liberar várias, e você escolhe no painel quais conectar. A homologação aceita uma única conta e recusa um token que alcance outras. No login direto, cada token libera uma conta. Ao trocar o token, confirme que ele foi emitido pelo mesmo app e inclui a mesma conta.
 
 | O instalador solicita | Onde obter |
 | --- | --- |
 | ID do aplicativo | Use o **App ID** numérico em **Configurações do app > Básico**. O ID da configuração de login identifica apenas o modelo de acesso. |
 | Segredo do app | Para `unified`, use o **App Secret** da Meta em **Configurações do app > Básico**. Para `instagram`, use o **Instagram App Secret** da integração. |
-| Token da conta | Para `unified`, use o token de acesso do usuário do sistema. Para `instagram`, use o token de usuário do Instagram. |
+| ID do login, opcional | O ID da [etapa 9](#9-ative-o-login-pelo-painel), para conectar contas sem copiar tokens. Deixe em branco para usar um token no painel. |
 | Verificador do webhook | Crie uma sequência aleatória exclusiva com pelo menos 32 caracteres. Repita o valor na etapa 5. |
+
+O token da conta não passa pelo instalador `live`. Só a [homologação](testes.md) pede o token na instalação. Para `unified`, use o token de acesso do usuário do sistema. Para `instagram`, use o token de usuário do Instagram.
 
 Guarde as credenciais separadamente em um gerenciador de segredos. Evite expor os valores em capturas de tela, issues, logs e endereços do navegador.
 
 ## 4. Inicie o ManoChat e configure HTTPS
 
-No servidor, entre na pasta do projeto e execute o instalador. Informe o e-mail e uma nova senha do administrador local. Use a origem pública completa, por exemplo `https://chat.example.org`, sem barra final. Informe o tipo de login e os quatro campos da tabela. O instalador registra a escolha no banco. Para mudar de fluxo, crie uma instalação separada.
+No servidor, entre na pasta do projeto e execute o instalador. Informe o e-mail e uma nova senha do administrador local. Use a origem pública completa, por exemplo `https://chat.example.org`, sem barra final. Informe o tipo de login e os campos da tabela. A escolha vale para todas as contas. Para mudar de fluxo, crie uma instalação separada.
 
 ```bash
 bash install.sh live
 ```
 
-O instalador consulta a Meta, valida a identidade, cifra o token e inicia uma base separada da demonstração. A porta 3001 escuta apenas no próprio servidor. Aponte seu proxy HTTPS para ela. Exemplo de **Caddyfile** com o [Caddy instalado no mesmo servidor](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy).
+O instalador inicia uma base separada da demonstração, ainda sem conta. A porta 3001 escuta apenas no próprio servidor. Aponte seu proxy HTTPS para ela. Exemplo de **Caddyfile** com o [Caddy instalado no mesmo servidor](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy).
 
 ```caddyfile
 chat.example.org {
@@ -63,14 +65,17 @@ chat.example.org {
 
 Se o proxy já estiver em uso, acrescente somente o bloco do domínio escolhido. Valide a configuração e recarregue o proxy. Garanta que as portas públicas do HTTPS e da validação do certificado estejam acessíveis. Preserve o Host, o protocolo, o corpo original e o cabeçalho de assinatura. Descarte cabeçalhos de IP fornecidos pelo cliente e use os do proxy confiável. Desative registros de query string, cookies, corpo e autorização no proxy e no monitoramento.
 
-Abra `https://chat.example.org/api/health` e confira `ok` igual a `true`. Entre no painel, confirme o nome de usuário em **Configurações** e ative o segundo fator. Se a conta estiver errada, pare antes de configurar envios. Para acrescentar contas, conclua as etapas 5 e 6 e siga a [etapa 8](#8-inclua-outras-contas).
+Abra `https://chat.example.org/api/health` e confira `ok` igual a `true`. Entre no painel e ative o segundo fator em **Configurações**. A conta entra na etapa 5, depois do webhook.
 
-## 5. Habilite os eventos nas duas pontas
+## 5. Confirme o webhook e conecte a conta
 
 1. No app da Meta, abra **Configurar webhooks** na API do Instagram. No login unificado, é a etapa 3.
 2. Em **Callback URL**, use `https://chat.example.org/api/webhook/meta` com seu domínio. Em **Verify token**, informe o verificador escolhido na etapa 3. Salve. A Meta faz um GET e recebe o desafio de volta.
 3. Em **Gerenciar**, confira o objeto Instagram e os campos **comments**, **messages** e **messaging_postbacks**. O último avisa os toques nos botões das [etapas da mensagem](uso.md#antes-e-depois-da-mensagem). Desative os campos que não pretende usar. Se desativar **comments**, mantenha também `MANOCHAT_RECOVER_COMMENTS=off` no arquivo do ambiente, porque a busca de comentários não depende desse campo. A aplicação trata respostas e menções em stories quando chegam em mensagens.
-4. Com a conta correta confirmada, execute no servidor o comando abaixo. Ele altera a inscrição do app em todas as contas ativas do painel para os três campos indicados. Se a conta já estava conectada antes de um novo campo existir, execute o comando de novo. Use um app dedicado para preservar inscrições de outras integrações.
+4. No painel, abra **Configurações > Conectar conta**. Use **Entrar com o Instagram** ou cole o token e escolha a conta. O ManoChat confere a identidade, cifra o token, inscreve a conta nos três campos indicados e lê as publicações. Use um app dedicado para preservar inscrições de outras integrações.
+5. Confirme o nome de usuário em **Configurações**. Se a conta estiver errada, use **Desconectar localmente** antes de criar regras. Para acrescentar contas, conclua a etapa 6 e siga a [etapa 8](#8-inclua-outras-contas).
+
+Se a Meta não confirmar a inscrição, corrija as permissões e use **Refazer inscrição de eventos** na página da conta. Para refazer a de todas as contas ativas, inclusive quando surgir um novo campo, execute no servidor o comando abaixo.
 
 ```bash
 bash manage.sh subscribe
@@ -121,17 +126,17 @@ Uma conta já cadastrada aparece na lista sem poder ser marcada. Para reconectá
 
 ## 9. Ative o login pelo painel
 
-Com o login ativo, **Conectar contas** mostra **Entrar com o Instagram**. A pessoa que administra autoriza a conta na Meta e volta ao painel, sem copiar tokens. A primeira conta ainda entra pelo instalador. O recurso existe apenas no ambiente `live`.
+Com o login ativo, **Conectar contas** mostra **Entrar com o Instagram**. A pessoa que administra autoriza a conta na Meta e volta ao painel, sem copiar tokens. Isso vale também para a primeira conta. O recurso existe apenas no ambiente `live`.
 
 1. No app da Meta, cadastre a URL de retorno `https://chat.example.org/api/instagram/callback` com seu domínio. Ela precisa ser idêntica, sem barra no final. No login unificado, fica em **Configure seu app > URL de redirecionamento**. No login direto, em **Configuração da API com login do Instagram > Configurar login da empresa > Configurações > URIs de redirecionamento do OAuth**.
-2. Acrescente ao `.env.live` o ID do seu tipo de login. Nenhum dos dois é segredo.
+2. Informe ao instalador o ID do seu tipo de login. Em uma instalação existente, acrescente a variável ao `.env.live`. Nenhum dos dois é segredo.
 
 | Login | Variável | Onde obter |
 | --- | --- | --- |
 | Unificado | `META_LOGIN_CONFIG_ID` | O `config_id` da **URL de login**, na configuração da etapa 2 |
 | Direto | `INSTAGRAM_APP_ID` | **ID do app do Instagram**, ao lado do Instagram App Secret. É diferente do App ID da Meta. |
 
-3. Execute `bash install.sh live` e abra **Configurações > Conectar contas**.
+3. Se mudou o arquivo, execute `bash install.sh live` de novo. Abra **Configurações > Conectar contas**.
 
 No login direto, o painel pede as quatro permissões da etapa 2, inclusive a de métricas. Inclua todas no app. O token recebido vale 60 dias, e o painel já mostra a validade. No login unificado, as permissões vêm da configuração.
 

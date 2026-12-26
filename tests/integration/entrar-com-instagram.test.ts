@@ -105,6 +105,10 @@ it('não começa sem sessão, sem configuração ou fora do ambiente live', asyn
     vi.stubEnv('INSTAGRAM_APP_ID', '777'); vi.stubEnv('META_APP_SECRET', SECRET); vi.stubEnv('MANOCHAT_MODE', 'live');
   }
   expect((await start('x')).url).toBeNull();
+  // Uma conta apagada ou de outro tipo de login não vira pedido para incluir uma nova.
+  expect((await start(crypto.randomUUID())).url).toBeNull();
+  const [other] = await db.insert(accounts).values({ igLogin: 'unified', igUserId: '909', igUsername: 'outra', igAccessToken: encrypt('x'), metaAppId: '10002', webhookVerifyToken: 'v' }).returning();
+  expect((await start(other.id)).url).toBeNull();
   expect(jar.set).not.toHaveBeenCalled();
 });
 

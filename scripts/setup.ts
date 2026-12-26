@@ -31,7 +31,8 @@ async function setup() {
   const token = demo ? crypto.randomUUID() : newToken;
   const identities = rows.length || !token ? [] : demo ? [{ user_id: 'demo', username:'conta_exemplo' }] :
     mode === 'test' ? [await identify(token)] : await identifyAll(token);
-  if (!rows.length && !identities.length) throw new Error('Token inicial necessário');
+  // Na instalação real, a primeira conta também pode entrar depois, pelo painel.
+  if (mode !== 'live' && !rows.length && !identities.length) throw new Error('Token inicial necessário');
   const admin = await db.select({id:users.id}).from(users).limit(1);
   await db.transaction(async tx => {
     if (!admin.length) {

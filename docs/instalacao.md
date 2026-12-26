@@ -27,7 +27,7 @@ bash install.sh
 
 O e-mail identifica seu administrador local. Nenhuma mensagem de confirmação será enviada. Escolha uma senha de pelo menos 14 caracteres e no máximo 72 bytes. Os campos privados ficam ocultos enquanto você digita. O instalador recusa aspas simples e barras invertidas nesses campos. Guarde a senha no seu gerenciador.
 
-O instalador cria o arquivo de configuração com acesso restrito, gera chaves aleatórias, constrói a imagem, inicia o banco, aplica migrações e cria o primeiro administrador. Quando a verificação passa, ele retira a senha inicial e o token de acesso inicial do arquivo e remove o contêiner de cadastro. Se houver falha antes disso, proteja o arquivo e o contêiner até resolver.
+O instalador cria o arquivo de configuração com acesso restrito, gera chaves aleatórias, constrói a imagem, inicia o banco, aplica migrações e cria o primeiro administrador. Quando a verificação passa, ele retira do arquivo a senha inicial e, na homologação, o token de acesso inicial. Depois, remove o contêiner de cadastro. Se houver falha antes disso, proteja o arquivo e o contêiner até resolver.
 
 | Ambiente | Comando | Arquivo local | Endereço no servidor |
 | --- | --- | --- | --- |
@@ -35,7 +35,7 @@ O instalador cria o arquivo de configuração com acesso restrito, gera chaves a
 | Conta real | `bash install.sh live` | `.env.live` | `127.0.0.1:3001` |
 | Teste conectado | `bash install.sh test` | `.env.test` | `127.0.0.1:3002` |
 
-Cada ambiente tem seu próprio volume. A [homologação com visitantes](testes.md) exige credenciais próprias e começa com envios desativados. Use um de cada por máquina com a configuração padrão. Mantenha os arquivos de configuração junto da respectiva instalação. A troca de modo por edição de arquivo pode impedir a inicialização.
+Cada ambiente tem seu próprio volume. O ambiente `live` começa sem conta do Instagram. Você [confirma o webhook e conecta a conta](meta.md#5-confirme-o-webhook-e-conecte-a-conta) no painel. A [homologação com visitantes](testes.md) exige credenciais próprias e começa com envios desativados. Use um de cada por máquina com a configuração padrão. Mantenha os arquivos de configuração junto da respectiva instalação. A troca de modo por edição de arquivo pode impedir a inicialização.
 
 O histórico fica guardado por padrão. Antes de usar uma conta real, escolha [quais registros expiram e quando](operacao.md#escolha-o-que-expira).
 

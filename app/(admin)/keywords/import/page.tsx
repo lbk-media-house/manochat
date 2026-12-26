@@ -1,4 +1,5 @@
 import { ImportForm } from '@/components/import-form';
+import { NoAccount } from '@/components/no-account';
 import { selectedAccount } from '@/lib/accounts';
 import { example, MAX_FILE } from '@/lib/rules-csv';
 
@@ -6,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function ImportPage() {
   const { list, selected } = await selectedAccount();
-  if (!list.length) return <p>Nenhuma conta cadastrada. Execute o instalador.</p>;
+  if (!list.length) return <NoAccount />;
   return (
     <div className="max-w-2xl space-y-6">
       <div className="space-y-1">

@@ -10,6 +10,7 @@ import { Settings as SettingsIcon, AtSign, Sliders, ShieldOff, KeyRound, Plus, R
 import { updateSettings, rotateToken, revokeToken, subscribe } from './actions';
 import { TestVisitors } from '@/components/test-visitors';
 import { InstagramLogin } from '@/components/instagram-login';
+import { NoAccount } from '@/components/no-account';
 import { SecuritySection } from '@/components/security-section';
 import { Textarea } from '@/components/ui/textarea';
 import { Card } from '@/components/ui/card';
@@ -48,7 +49,30 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
   }).from(accounts).orderBy(asc(accounts.createdAt), asc(accounts.id));
   const { selected } = await selectedAccount();
   const acc = all.find(a => a.id === wanted) ?? all.find(a => a.id === selected?.id) ?? all[0];
-  if (!acc) return <p>Nenhuma conta cadastrada. Execute o instalador.</p>;
+  const team = <>
+    <Card className="flex-row flex-wrap items-center justify-between gap-3 p-6">
+      <div className="min-w-0 flex-1 basis-56 space-y-1">
+        <h2 className="font-semibold flex items-center gap-2"><Users className="w-4 h-4 text-muted-foreground" /> Equipe</h2>
+        <p className="text-sm text-pretty text-muted-foreground">Convide pessoas e escolha o que cada uma pode mudar.</p>
+      </div>
+      <Button nativeButton={false} size="sm" variant="outline" render={<Link href="/settings/team" />}>Ver equipe</Button>
+    </Card>
+    <Card className="flex-row flex-wrap items-center justify-between gap-3 p-6">
+      <div className="min-w-0 flex-1 basis-56 space-y-1">
+        <h2 className="font-semibold flex items-center gap-2"><KeyRound className="w-4 h-4 text-muted-foreground" /> Chaves de leitura</h2>
+        <p className="text-sm text-pretty text-muted-foreground">Ligue relatórios e assistentes de IA às regras e métricas.</p>
+      </div>
+      <Button nativeButton={false} size="sm" variant="outline" render={<Link href="/settings/keys" />}>Ver chaves</Button>
+    </Card>
+  </>;
+  if (!acc) return (
+    <div className="max-w-2xl space-y-6">
+      <h1 className="text-xl font-semibold flex items-center gap-2"><SettingsIcon className="w-5 h-5 text-muted-foreground" /> Configurações</h1>
+      <NoAccount />
+      {security}
+      {team}
+    </div>
+  );
   const live = process.env.MANOCHAT_MODE === 'live';
   const here = '/settings?account=' + acc.id;
   const automatic = tokenRefreshEnabled();
@@ -159,21 +183,7 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
       </Card>
       {security}
 
-      <Card className="flex-row flex-wrap items-center justify-between gap-3 p-6">
-        <div className="min-w-0 flex-1 basis-56 space-y-1">
-          <h2 className="font-semibold flex items-center gap-2"><Users className="w-4 h-4 text-muted-foreground" /> Equipe</h2>
-          <p className="text-sm text-pretty text-muted-foreground">Convide pessoas e escolha o que cada uma pode mudar.</p>
-        </div>
-        <Button nativeButton={false} size="sm" variant="outline" render={<Link href="/settings/team" />}>Ver equipe</Button>
-      </Card>
-
-      <Card className="flex-row flex-wrap items-center justify-between gap-3 p-6">
-        <div className="min-w-0 flex-1 basis-56 space-y-1">
-          <h2 className="font-semibold flex items-center gap-2"><KeyRound className="w-4 h-4 text-muted-foreground" /> Chaves de leitura</h2>
-          <p className="text-sm text-pretty text-muted-foreground">Ligue relatórios e assistentes de IA às regras e métricas.</p>
-        </div>
-        <Button nativeButton={false} size="sm" variant="outline" render={<Link href="/settings/keys" />}>Ver chaves</Button>
-      </Card>
+      {team}
 
       <Card className="gap-0 p-6">
         <form key={acc.id} action={saveSettings} className="space-y-4">

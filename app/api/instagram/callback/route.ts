@@ -3,7 +3,7 @@ import { accounts, db } from '@/lib/db';
 import { identifyAll } from '@/lib/ig/connection';
 import { connectOwners } from '@/lib/ig/connect';
 import { accessMark, CALLBACK_PATH, exchangeCode, LOGIN_COOKIE, loginId, MissingPermission, panelUrl, readLogin } from '@/lib/ig/oauth';
-import { instagramLogin } from '@/lib/ig/login';
+import { installation } from '@/lib/ig/installation';
 import { logger } from '@/lib/logger';
 import { currentUser } from '@/lib/session';
 
@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
     const before = await db.select().from(accounts);
     const origin = before.find(row => row.id === accountId);
     if (accountId && (!origin || accessMark(origin) !== login.account!.access)) return stop('expired');
-    const base = before.find(row => row.igLogin === instagramLogin());
+    const base = await installation();
     if (!base || !code || code.length > 4096) return stop('failed');
     const { token, expiresAt } = await exchangeCode(code, id, base.metaAppId);
     const done = await connectOwners(before, await identifyAll(token), token, expiresAt, accountId);

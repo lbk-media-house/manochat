@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { MessagesSquare, RefreshCw } from 'lucide-react';
+import { NoAccount } from '@/components/no-account';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { selectedAccount } from '@/lib/accounts';
@@ -20,7 +21,8 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         <h1 className="flex items-center gap-2 text-xl font-semibold"><MessagesSquare className="size-5 text-muted-foreground" /> Conversas</h1>
         {account && <Button nativeButton={false} size="sm" variant="outline" render={<Link href="/inbox" prefetch={false} />}><RefreshCw /> Atualizar</Button>}
       </div>
-      {!selected && <p className="text-sm text-pretty">{list.length ? 'Escolha uma conta no topo para ver as conversas dela.' : 'Conecte uma conta para ver as conversas.'}</p>}
+      {!list.length && <NoAccount />}
+      {list.length > 0 && !selected && <p className="text-sm text-pretty">Escolha uma conta no topo para ver as conversas dela.</p>}
       {selected && !account && <p className="text-sm text-pretty">A conta @{selected.igUsername} está desconectada. Conecte de novo em <Link href={'/settings?account=' + selected.id} className="underline">Configurações</Link>.</p>}
       {typeof result === 'string' && <Card role="alert" className="p-5 text-sm text-pretty">{result}</Card>}
       {account && result && typeof result !== 'string' && <>

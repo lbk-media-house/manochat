@@ -1,10 +1,11 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { accounts, db, settings, type Account } from '@/lib/db';
 import { decrypt, encrypt } from '@/lib/crypto';
 import { logger } from '@/lib/logger';
 import { getBoss, QUEUE_SYNC_MEDIA } from '@/lib/queue/boss';
 import { matchingInstallation } from '@/lib/test-visitors';
 import { subscribeAccount, type Owner } from './connection';
+import { installation } from './installation';
 
 // Estas funções recebem o token já conferido. Ficam fora do arquivo de ações para não virarem endpoints.
 
@@ -12,11 +13,10 @@ export async function addAccounts(owners: Owner[], token: string, expiresAt: Dat
   if (!owners.length) return [];
   try {
     return await db.transaction(async tx => {
-      const [base] = await tx.select().from(accounts).orderBy(asc(accounts.createdAt), asc(accounts.id)).limit(1);
-      if (!base || !matchingInstallation(base)) return [];
+      const base = await installation(tx);
+      if (!base) return null;
       const rows = await tx.insert(accounts).values(owners.map(owner => ({
-        igLogin: base.igLogin, metaAppId: base.metaAppId, webhookVerifyToken: base.webhookVerifyToken,
-        igUserId: owner.user_id, igUsername: owner.username, igAccessToken: encrypt(token), tokenExpiresAt: expiresAt, validatedAt: new Date()
+        ...base, igUserId: owner.user_id, igUsername: owner.username, igAccessToken: encrypt(token), tokenExpiresAt: expiresAt, validatedAt: new Date()
       }))).onConflictDoNothing({ target: accounts.igUserId }).returning();
       if (rows.length) await tx.insert(settings).values(rows.map(row => ({ accountId: row.id })));
       return rows;

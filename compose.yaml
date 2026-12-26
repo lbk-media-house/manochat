@@ -69,7 +69,9 @@ services:
       <<: *common
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?Configure a chave de sessão}
       NEXTAUTH_URL: ${NEXTAUTH_URL:?Defina a URL pública}
+      META_APP_ID: ${META_APP_ID:-}
       META_APP_SECRET: ${META_APP_SECRET:-}
+      IG_WEBHOOK_VERIFY_TOKEN: ${IG_WEBHOOK_VERIFY_TOKEN:?Defina o verificador}
       INSTAGRAM_APP_ID: ${INSTAGRAM_APP_ID:-}
       META_LOGIN_CONFIG_ID: ${META_LOGIN_CONFIG_ID:-}
       MANOCHAT_API_TOKEN: ${MANOCHAT_API_TOKEN:-}

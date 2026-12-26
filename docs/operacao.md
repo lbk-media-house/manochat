@@ -16,7 +16,7 @@ Proteja os arquivos `.env.demo`, `.env.test`, `.env.live` e, se existir, `.env.l
 | `META_APP_ID`, `META_APP_SECRET` | Identificam o app e validam a assinatura do webhook |
 | `META_LOGIN_CONFIG_ID`, `INSTAGRAM_APP_ID` | Opcionais. Ativam o [login pelo painel](meta.md#9-ative-o-login-pelo-painel) no login unificado e no direto, nessa ordem. Não são segredos. |
 | `IG_WEBHOOK_VERIFY_TOKEN` | Verificador escolhido pelo operador. Se mudar, repita a validação no painel da Meta. |
-| `IG_ACCESS_TOKEN` | Autorização inicial. Depois do cadastro, use **Configurações** para substituir o token. |
+| `IG_ACCESS_TOKEN` | Autorização inicial da homologação. No ambiente `live` é opcional, e a primeira conta entra pelo painel. Depois do cadastro, use **Configurações** para substituir o token. |
 | `MANOCHAT_TOKEN_REFRESH` | Em `live` com login direto, use `auto` para renovação pelo worker ou `manual` para troca manual. Login unificado e homologação usam troca manual. Sem valor, a renovação é manual. Veja o [guia do Instagram](meta.md#7-mantenha-o-acesso). |
 | `MANOCHAT_RECOVER_COMMENTS` | `on` para procurar [comentários que a Meta não avisou](uso.md#comentários-que-a-meta-não-avisou) ou `off`. Vale em `live`. Sem valor, a busca fica desligada. |
 | `MANOCHAT_API_TOKEN`, `LLM_*` | [Integrações opcionais](integracoes.md) |

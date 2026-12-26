@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db, accounts, events as eventsTable, type Account } from '@/lib/db';
 import { eq } from 'drizzle-orm';
 import { logger } from '@/lib/logger';
+import { installation } from '@/lib/ig/installation';
 import { verifySignature } from '@/lib/meta/signature';
 import { inviteFormat, inviteHash, matchingInstallation, validVisitor } from '@/lib/test-visitors';
 import { parseEvents, type ParsedEvent } from '@/lib/meta/parser';
@@ -19,8 +20,8 @@ export async function GET(req: NextRequest) {
     return new NextResponse('Bad request', { status: 400 });
   }
 
-  const acc = await db.select().from(accounts).where(eq(accounts.webhookVerifyToken, token)).limit(1);
-  if (!acc.length || !matchingInstallation(acc[0])) {
+  // A Meta confere o endereço antes de existir uma conta conectada.
+  if ((await installation())?.webhookVerifyToken !== token) {
     logger.warn('webhook verify failed');
     return new NextResponse('Forbidden', { status: 403 });
   }

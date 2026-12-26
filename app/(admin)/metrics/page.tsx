@@ -7,6 +7,7 @@ import { APP_TIME_ZONE, formatDate } from '@/lib/format-date';
 import { combine, shortDay, summarizeDays } from '@/lib/metrics-summary';
 import { listPosts, postTotals, type PostOrder } from '@/lib/posts';
 import { parseRange, type RangeKey } from '@/lib/range';
+import { NoAccount } from '@/components/no-account';
 import { DayChart } from '@/components/day-chart';
 import { RangeSelector } from '@/components/range-selector';
 import { StatCard } from '@/components/stat-card';
@@ -42,6 +43,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   const range = parseRange(RANGES.find(key => key === params.range) ?? '30d');
   const sort = isColumn(params.sort) ? params.sort : null;
   const { list, selected, showAccount } = await selectedAccount();
+  if (!list.length) return <div className="space-y-6"><h1 className="text-xl font-semibold">Métricas</h1><NoAccount /></div>;
   const shown = selected ? [selected] : list;
   const ids = shown.map(account => account.id);
 

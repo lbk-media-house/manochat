@@ -40,7 +40,7 @@ export default async function StatusPage() {
       <h1 className="flex items-center gap-2 text-xl font-semibold"><Stethoscope className="size-5 text-muted-foreground" /> Diagnóstico</h1>
 
       <Card className="gap-2 p-5">
-        <h2 className="font-medium">{health.ok ? 'Tudo funcionando' : 'Precisa de atenção'}</h2>
+        <h2 className="font-medium">{health.waiting && health.ok ? 'Falta conectar uma conta' : health.ok ? 'Tudo funcionando' : 'Precisa de atenção'}</h2>
         <ul className="divide-y divide-border">
           <Check ok={worker.ok} name="Processamento">
             {worker.ok ? 'Ativo. Último sinal em ' + formatDateTime(worker.at!) + '.'
@@ -64,7 +64,8 @@ export default async function StatusPage() {
               {accountState(account)} <Link href={'/settings?account=' + account.id} className="underline">Abrir configurações</Link>
             </Check>
           ))}
-          {!accounts.length && <Check ok={false} name="Contas">Nenhuma conta ativa. <Link href="/settings" className="underline">Abrir configurações</Link></Check>}
+          {health.waiting && !health.ready && <Check ok={false} name="App da Meta">Falta o ID, o segredo ou o verificador do app no ambiente da instalação. Sem eles, nenhuma conta conecta.</Check>}
+          {!accounts.length && <Check ok={false} name="Contas">{health.waiting ? 'Nenhuma conta conectada.' : 'Nenhuma conta ativa.'} <Link href="/settings" className="underline">Abrir configurações</Link></Check>}
         </ul>
       </Card>
 
