@@ -34,13 +34,13 @@ export function AccountField({ accounts, value, onChange, disabled }: {
 }
 
 // Parâmetros que só fazem sentido na conta anterior.
-const SCOPED = ['keyword', 'page'];
+const SCOPED = ['keyword', 'page', 'after'];
 
 export function AccountSwitcher({ accounts, selected }: { accounts: AccountOption[]; selected: string | null }) {
   const router = useRouter();
   const path = usePathname();
   // Nestas telas a conta faz parte do que está sendo editado.
-  if (accounts.length < 2 || path.startsWith('/keywords/') || path.startsWith('/settings')) return null;
+  if (accounts.length < 2 || path.startsWith('/keywords/') || path.startsWith('/inbox/') || path.startsWith('/settings')) return null;
   const items = [{ label: 'Todas as contas', value: '' }, ...accounts.map(option)];
 
   function change(id: string | null) {

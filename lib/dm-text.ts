@@ -10,6 +10,9 @@ export function dmFits(text: string, withButtons: boolean) {
   return withButtons ? longest.length <= 640 && bytes <= 700 : bytes <= 1000;
 }
 
+/** Texto simples, sem marcador para trocar. */
+export const replyFits = (text: string) => new TextEncoder().encode(text).length <= 1000;
+
 /** Sem um nome confiável, tira o marcador, a pontuação que o acompanha e refaz a maiúscula da frase. */
 export function personalize(text: string, username: string | null) {
   if (!text.includes(NAME)) return text;
