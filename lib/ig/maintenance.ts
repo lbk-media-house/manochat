@@ -31,13 +31,14 @@ async function eachAccount<T>(rows: Account[], run: (account: Account) => Promis
   return results;
 }
 
-async function eachConnected(run: (account: Account, token: string) => Promise<void>, only?: string) {
-  const rows = (await activeAccounts()).filter(account => !only || account.id === only);
+export async function eachConnected<T>(run: (account: Account, token: string) => Promise<T>, only?: string[]) {
+  const rows = (await activeAccounts()).filter(account => !only || only.includes(account.id));
   if (!rows.length) throw new Error('Conta indisponível');
-  await eachAccount(rows, async account => {
+  const results = await eachAccount(rows, async account => {
     const token = await validate(account);
-    if (token) await run(account, token);
+    return token ? [await run(account, token)] : [];
   });
+  return results.flat() as T[];
 }
 
 const DAY_MS = 86400000;
@@ -98,12 +99,12 @@ export async function syncMedia(accountId?: string) {
   await eachConnected(async (account, token) => {
     await syncAccountMedia(account, token);
     if (process.env.MANOCHAT_MODE === 'live') await readMetrics(account, token);
-  }, accountId);
+  }, accountId ? [accountId] : undefined);
 }
 
-async function syncAccountMedia(account: Account, token: string) {
+export async function syncAccountMedia(account: Account, token: string, pages = 60) {
   let url: string | null = accountNode(account.igUserId) + '/media?limit=50&fields=id,permalink,media_type,caption,timestamp,like_count,comments_count';
-  for (let page = 0; url && page < 60; page++) {
+  for (let page = 0; url && page < pages; page++) {
     const body = await graphRequest(url, token);
     if (!Array.isArray((body as { data?: unknown })?.data)) throw new Error('Página de mídia inválida');
     const media = parseMediaPage(body);

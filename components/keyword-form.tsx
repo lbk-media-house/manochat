@@ -5,6 +5,7 @@ import type { IntentMode } from '@/lib/intent/types';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { ButtonFields, type DmButton } from '@/components/button-fields';
 import { dmFits } from '@/lib/dm-text';
+import { NEXT_POST } from '@/lib/next-post';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card } from '@/components/ui/card';
@@ -16,15 +17,17 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 
 interface Props {
+  /** A próxima publicação só é reconhecida em uma instalação conectada. */
+  canWait: boolean;
   /** Só na criação. Uma regra salva não muda de conta. */
   accounts?: AccountOption[];
   accountId: string;
   initial?: { id?: string; intentMode: IntentMode | null; primaryTerm: string; variations: string[]; dmMessage: string; replyText: string | null; isActive: boolean; fuzzyEnabled: boolean; mediaId: string | null; mediaPermalink?: string | null; buttons: DmButton[] };
-  onSubmit: (data: { intentMode: string | null; primaryTerm: string; variations: string[]; dmMessage: string; replyText: string | null; isActive: boolean; fuzzyEnabled: boolean; mediaId: string | null; buttons: DmButton[]; accountId?: string }) => Promise<void>;
+  onSubmit: (data: { intentMode: string | null; primaryTerm: string; variations: string[]; dmMessage: string; replyText: string | null; isActive: boolean; fuzzyEnabled: boolean; mediaId: string | null; buttons: DmButton[]; accountId?: string; wasWaiting?: boolean }) => Promise<void>;
   onResolveMedia: (accountId: string, url: string) => Promise<{ id: string; permalink: string; caption: string | null } | null>;
 }
 
-export function KeywordForm({ accounts, accountId: initialAccount, initial, onSubmit, onResolveMedia }: Props) {
+export function KeywordForm({ canWait, accounts, accountId: initialAccount, initial, onSubmit, onResolveMedia }: Props) {
   const router = useRouter();
   const [accountId, setAccountId] = useState(initialAccount);
   const [primary, setPrimary] = useState(initial?.primaryTerm ?? '');
@@ -37,10 +40,10 @@ export function KeywordForm({ accounts, accountId: initialAccount, initial, onSu
   const [fuzzy, setFuzzy] = useState(initial?.fuzzyEnabled ?? true);
   const [active, setActive] = useState(initial?.isActive ?? true);
   const [saving, setSaving] = useState(false);
-  const [scope, setScope] = useState<'all' | 'post'>(initial?.mediaId ? 'post' : 'all');
+  const [scope, setScope] = useState<'all' | 'post' | 'next'>(initial?.mediaId === NEXT_POST ? 'next' : initial?.mediaId ? 'post' : 'all');
   const [mediaUrl, setMediaUrl] = useState(initial?.mediaPermalink ?? '');
   const [media, setMedia] = useState<{ id: string; permalink: string; caption: string | null } | null>(
-    initial?.mediaId ? { id: initial.mediaId, permalink: initial.mediaPermalink ?? '', caption: null } : null
+    initial?.mediaId && initial.mediaId !== NEXT_POST ? { id: initial.mediaId, permalink: initial.mediaPermalink ?? '', caption: null } : null
   );
   const [mediaError, setMediaError] = useState('');
   const [resolving, setResolving] = useState(false);
@@ -77,9 +80,9 @@ export function KeywordForm({ accounts, accountId: initialAccount, initial, onSu
     await onSubmit({
       primaryTerm: primary, variations, dmMessage: dm, replyText: reply || null,
       isActive: active, fuzzyEnabled: fuzzy, intentMode: intentMode === 'inherit' ? null : intentMode,
-      mediaId: scope === 'post' ? media!.id : null,
+      mediaId: scope === 'post' ? media!.id : scope === 'next' ? NEXT_POST : null,
       buttons: buttons.map(({ id, title, url }) => ({ id, title, url })),
-      ...(accounts && { accountId })
+      ...(accounts ? { accountId } : { wasWaiting: initial?.mediaId === NEXT_POST })
     });
     router.push('/keywords');
   }
@@ -97,10 +100,12 @@ export function KeywordForm({ accounts, accountId: initialAccount, initial, onSu
         <div className="space-y-1.5">
           <Label id="kw-scope-label">Onde essa palavra vale</Label>
           <RadioGroup aria-labelledby="kw-scope-label" className="flex flex-wrap gap-4" value={scope}
-            onValueChange={v=>setScope(v === 'post' ? 'post':'all')}>
+            onValueChange={v=>setScope(v === 'post' || v === 'next' ? v : 'all')}>
             <Label className="font-normal"><RadioGroupItem value="all" />Todos os posts</Label>
             <Label className="font-normal"><RadioGroupItem value="post" />Uma publicação</Label>
+            {(canWait || scope === 'next') && <Label className="font-normal"><RadioGroupItem value="next" />Próxima publicação</Label>}
           </RadioGroup>
+          {scope === 'next' && <p className="text-sm text-pretty text-muted-foreground">A regra fica presa ao primeiro post ou reel que você publicar depois de salvar. Uma nova alteração recomeça a espera.</p>}
         </div>
 
         {scope === 'post' && (

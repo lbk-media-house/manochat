@@ -40,7 +40,7 @@ export default async function EditKeywordPage({ params: paramsPromise }: { param
         <Button nativeButton={false} variant="outline" size="sm" render={<Link href={`/keywords/${k.id}/results`} />}><ChartLine /> Ver resultados</Button>
       </div>
       {account && <p className="text-sm text-muted-foreground">Regra de @{account.igUsername}</p>}
-      <KeywordForm accountId={k.accountId} initial={{ ...k, buttons }} onSubmit={update} onResolveMedia={resolveMedia} />
+      <KeywordForm canWait={process.env.MANOCHAT_MODE === 'live'} accountId={k.accountId} initial={{ ...k, buttons }} onSubmit={update} onResolveMedia={resolveMedia} />
     </div>
   );
 }

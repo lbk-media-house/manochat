@@ -69,7 +69,7 @@ Abra `https://chat.example.org/api/health` e confira `ok` igual a `true`. Entre 
 
 1. No app da Meta, abra **Configurar webhooks** na API do Instagram. No login unificado, é a etapa 3.
 2. Em **Callback URL**, use `https://chat.example.org/api/webhook/meta` com seu domínio. Em **Verify token**, informe o verificador escolhido na etapa 3. Salve. A Meta faz um GET e recebe o desafio de volta.
-3. Em **Gerenciar**, confira o objeto Instagram e os campos **comments** e **messages**. Desative os campos que não pretende usar. A aplicação trata respostas e menções em stories quando chegam em mensagens.
+3. Em **Gerenciar**, confira o objeto Instagram e os campos **comments** e **messages**. Desative os campos que não pretende usar. Se desativar **comments**, mantenha também `MANOCHAT_RECOVER_COMMENTS=off` no arquivo do ambiente, porque a busca de comentários não depende desse campo. A aplicação trata respostas e menções em stories quando chegam em mensagens.
 4. Com a conta correta confirmada, execute no servidor o comando abaixo. Ele altera a inscrição do app em todas as contas ativas do painel para os dois campos indicados. Use um app dedicado para preservar inscrições de outras integrações.
 
 ```bash

@@ -65,6 +65,18 @@ Qualquer pessoa com o endereço consegue abrir. **Desativar link** fecha a pági
 
 Uma regra geral pode alcançar comentários em várias publicações e mensagens diretas. Para uma campanha específica, selecione **Uma publicação**, cole o endereço da publicação ou do reel, clique em **Conferir** e revise a legenda. O worker atualiza a lista na inicialização e a cada seis horas. Para antecipar, use `bash manage.sh media` no servidor.
 
+Se a publicação ainda não saiu, escolha **Próxima publicação** e salve. A regra fica presa ao primeiro post ou reel publicado depois disso. O ManoChat confere a cada minuto e responde também a quem comentou nesse intervalo. Se a regra for alterada durante a espera, só valem as publicações feitas depois da alteração.
+
+Uma regra de publicação também responde aos comentários feitos no anúncio criado a partir dela. A resposta pública fica no anúncio em que a pessoa comentou.
+
+## Comentários que a Meta não avisou
+
+A Meta envia um aviso a cada comentário, mas alguns não chegam. Com a busca ligada, a cada dez minutos o ManoChat lê os comentários das publicações com regra ativa e registra os que faltaram. Uma regra para todos os posts cobre as dez publicações mais recentes, e cada conta lê até 25 publicações por rodada. Os comentários encontrados passam pelas mesmas regras, revisão e limites dos demais.
+
+A busca considera as últimas 24 horas e deixa de fora comentários ocultos, os que sua conta já respondeu no Instagram e os anteriores à regra ou à conexão da conta. O **Diagnóstico** mostra quantos foram encontrados.
+
+A busca vem ligada em instalações novas. Em uma instalação existente, ela começa desligada e o **Diagnóstico** avisa. Para ligar, defina `MANOCHAT_RECOVER_COMMENTS=on` no arquivo do ambiente e execute o instalador novamente. Mantenha `off` se você desativou os comentários na Meta.
+
 Comece com um termo exclusivo, uma conta de teste autorizada e uma mensagem privada curta. Uma resposta pública configurada é um comentário visível na publicação após o envio privado. Confira também o padrão em **Configurações**. Deixe os dois campos vazios se quiser só a mensagem privada.
 
 Respeite os limites da Meta. Um envio marcado como concluído indica a resposta da API ou do simulador, sem confirmação de leitura.

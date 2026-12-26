@@ -33,6 +33,9 @@ export async function readHealth() {
   };
 }
 
+/** Fica fora de `readHealth`, que atende uma rota pública e não pode varrer os eventos. */
+export const recoveredToday = () => db.$count(events, and(gt(events.receivedAt, sql`now() - interval '24 hours'`), sql`${events.rawPayload} ? 'recovered'`));
+
 export const recentFailures = () => db.select({
   id: events.id, at: events.processedAt, detail: events.statusDetail, account: accounts.igUsername
 }).from(events).innerJoin(accounts, eq(accounts.id, events.accountId))

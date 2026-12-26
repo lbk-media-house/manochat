@@ -3,7 +3,8 @@ import { CircleAlert, CircleCheck, Stethoscope } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatDate, formatDateTime } from '@/lib/format-date';
-import { readHealth, recentFailures } from '@/lib/health';
+import { recoveryEnabled } from '@/lib/ig/recover';
+import { readHealth, recentFailures, recoveredToday } from '@/lib/health';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +33,7 @@ function accountState({ problem, expiresAt, validatedAt }: Account) {
 }
 
 export default async function StatusPage() {
-  const [health, failures] = await Promise.all([readHealth(), recentFailures()]);
+  const [health, failures, recovered] = await Promise.all([readHealth(), recentFailures(), recoveredToday()]);
   const { worker, queue, sending, accounts } = health;
   return (
     <div className="max-w-3xl space-y-6">
@@ -52,6 +53,12 @@ export default async function StatusPage() {
           <Check ok={sending.ok} name="Envios">
             {sending.failures ? plural(sending.failures, 'falha', 'falhas') + ' de envio na última hora.' : 'Nenhuma falha na última hora.'}
           </Check>
+          {process.env.MANOCHAT_MODE === 'live' && (
+            <Check ok name="Comentários sem aviso da Meta">
+              {!recoveryEnabled() ? <>A busca está desligada. Para ligar, defina no ambiente da instalação: <code className="block text-xs">MANOCHAT_RECOVER_COMMENTS=on</code></>
+                : recovered ? `A busca encontrou ${plural(recovered, 'comentário', 'comentários')} nas últimas 24 horas. Se o número crescer, confira a assinatura do webhook no app da Meta.` : 'Nenhum nas últimas 24 horas.'}
+            </Check>
+          )}
           {accounts.map(account => (
             <Check key={account.id} ok={!account.problem} name={'@' + account.igUsername}>
               {accountState(account)} <Link href={'/settings?account=' + account.id} className="underline">Abrir configurações</Link>

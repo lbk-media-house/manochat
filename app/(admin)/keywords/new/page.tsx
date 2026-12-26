@@ -10,7 +10,7 @@ export default async function NewKeywordPage() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">Nova palavra-chave</h1>
-      <KeywordForm accounts={list} accountId={selected?.id ?? ''} onSubmit={createKeyword} onResolveMedia={resolveMedia} />
+      <KeywordForm canWait={process.env.MANOCHAT_MODE === 'live'} accounts={list} accountId={selected?.id ?? ''} onSubmit={createKeyword} onResolveMedia={resolveMedia} />
     </div>
   );
 }

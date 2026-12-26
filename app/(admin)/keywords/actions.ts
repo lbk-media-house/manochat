@@ -3,6 +3,7 @@ import { db, keywords } from '@/lib/db';
 import { button, dmMessage, messageFits, replyText, term } from '@/lib/api/keyword-input';
 import { MAX_BUTTONS } from '@/lib/dm-text';
 import { saveButtons } from '@/lib/links';
+import { NEXT_POST } from '@/lib/next-post';
 import { intentModes } from '@/lib/intent/types';
 import { z } from 'zod';
 import { eq, sql } from 'drizzle-orm';
@@ -23,7 +24,8 @@ const rule = z.object({
   mediaId: z.string().max(128).nullable()
 }).strict();
 const newRule = rule.extend({ accountId: z.string().uuid() }).superRefine(messageFits);
-const savedRule = rule.superRefine(messageFits);
+// Entre a abertura do formulário e o salvamento, o worker pode ter prendido a regra a uma publicação.
+const savedRule = rule.extend({ wasWaiting: z.boolean().default(false) }).superRefine(messageFits);
 
 async function requireAuth() {
   const s = await getServerSession(authOptions);
@@ -67,10 +69,12 @@ export async function createKeyword(data: unknown) {
 
 export async function updateKeyword(id: string, data: unknown) {
   await requireAuth();
-  const { buttons, ...values } = savedRule.parse(data);
+  const { buttons, wasWaiting, ...values } = savedRule.parse(data);
   const [current] = await db.select({ accountId: keywords.accountId }).from(keywords).where(eq(keywords.id, id));
   if (!current || await belongsToOther(current.accountId, values.mediaId)) throw new Error('A publicação é de outra conta.');
   await db.transaction(async tx => {
+    const [saved] = await tx.select({ mediaId: keywords.mediaId }).from(keywords).where(eq(keywords.id, id)).for('update');
+    if (wasWaiting && values.mediaId === NEXT_POST) values.mediaId = saved?.mediaId ?? NEXT_POST;
     await tx.update(keywords).set({ ...values, updatedAt: new Date() }).where(eq(keywords.id, id));
     await saveButtons(tx, current.accountId, id, buttons);
   });

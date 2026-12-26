@@ -6,11 +6,17 @@ import { processEvent } from './handlers/process-event';
 import { LoginConfigError } from '@/lib/ig/login';
 import { tokenRefreshEnabled, RefreshConfigError } from '@/lib/ig/connection';
 import { renewTokenIfDue, syncMedia, validateAccounts } from '@/lib/ig/maintenance';
+import { bindNextPosts, recoverComments, recoveryEnabled } from '@/lib/ig/recover';
 import { prune, readRetention, RetentionConfigError } from './retention';
 import { logger } from '@/lib/logger';
 
 const RECONCILE_INTERVAL_MS = 60_000;
 const HEARTBEAT_INTERVAL_MS = 300_000;
+
+/** Repete a tarefa, contando o intervalo a partir do fim da anterior. */
+function repeat(interval: number, warning: string, task: () => Promise<unknown>) {
+  void task().catch(() => logger.warn(warning)).finally(() => setTimeout(() => repeat(interval, warning, task), interval));
+}
 
 async function heartbeat() {
   try {
@@ -44,6 +50,7 @@ async function main() {
   if (!['live','demo','test'].includes(process.env.MANOCHAT_MODE ?? '')) throw new Error('Modo inválido');
   const policy = readRetention(process.env);
   tokenRefreshEnabled();
+  recoveryEnabled();
   logger.info({ retention: policy }, 'Prazos de retenção em dias, null indica limpeza desativada');
   const boss = await getBoss();
   await boss.work(QUEUE_PROCESS_EVENT, { batchSize: 4 }, async jobs => {
@@ -86,6 +93,11 @@ async function main() {
     } else {
       void refresh();
       setInterval(refresh, 6 * 3600000);
+      repeat(60_000, 'Falha ao procurar a próxima publicação', bindNextPosts);
+      repeat(600_000, 'Falha ao procurar comentários sem aviso da Meta', async () => {
+        const count = await recoverComments();
+        if (count) logger.info({ count }, 'Comentários encontrados sem aviso da Meta');
+      });
     }
     setInterval(validate, 3600000);
   }

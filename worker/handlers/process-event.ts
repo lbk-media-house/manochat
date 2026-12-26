@@ -125,7 +125,11 @@ export async function processEvent(eventId: string): Promise<void> {
     or(isNull(kwTable.mediaId), mediaId ? eq(kwTable.mediaId, mediaId) : undefined)
   )).orderBy(kwTable.createdAt, kwTable.id);
   // A liberação nunca autoriza a resposta de outra regra, mesmo se a original foi excluída.
-  const eligible = force ? rules.filter(rule => rule.id === event.matchedKeywordId) : rules;
+  // Um comentário achado pela busca ou devolvido à fila pode ser anterior à regra.
+  const payload = event.rawPayload as { recovered?: string; since?: string; value?: { media?: { id?: string } } } | null;
+  const recovered = payload?.recovered ?? payload?.since;
+  const eligible = force ? rules.filter(rule => rule.id === event.matchedKeywordId)
+    : recovered ? rules.filter(rule => rule.updatedAt <= new Date(recovered)) : rules;
   const specific = mediaId ? matchKeyword(event.rawText, eligible.filter(rule => rule.mediaId === mediaId)) : null;
   const match = specific ?? matchKeyword(event.rawText, eligible.filter(rule => rule.mediaId === null));
   if (!match) {
@@ -291,7 +295,8 @@ export async function processEvent(eventId: string): Promise<void> {
   const publicText = matched.replyText || setting?.defaultReplyText;
   if (!testing && publicText && event.eventType === 'comment' && event.metaObjectId) {
     try {
-      await postCommentOnMedia(event.metaObjectId, personalize(publicText, username), accessToken);
+      // Em um anúncio, a resposta fica onde a pessoa comentou.
+      await postCommentOnMedia(payload?.value?.media?.id ?? event.metaObjectId, personalize(publicText, username), accessToken);
       await db.update(eventsTable).set({ replySentAt: new Date() }).where(eq(eventsTable.id, eventId));
     } catch (err) {
       logger.warn({ err, eventId }, 'public reply failed (non-fatal)');
