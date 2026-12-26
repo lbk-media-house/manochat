@@ -13,14 +13,7 @@ import { authorizationUrl, CALLBACK_PATH, createLogin, LOGIN_COOKIE, LOGIN_SECON
 import { decrypt, encrypt } from '@/lib/crypto';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
-
-async function requireAuth() {
-  const s = await getServerSession(authOptions);
-  if (!s?.user) throw new Error('unauthorized');
-  return s.user;
-}
+import { requireAdmin } from '@/lib/session';
 
 const preferences = z.object({
   globalUserCooldownH: z.number().int().min(0).max(720).nullable(),
@@ -31,7 +24,7 @@ const preferences = z.object({
 }).strict();
 
 export async function updateSettings(accountId: string, data: unknown) {
-  await requireAuth();
+  await requireAdmin();
   const parsed = preferences.parse(data);
   const values = { ...parsed, intentGuardEnabled: parsed.intentMode !== 'any', updatedAt: new Date() };
   await db.insert(settings).values({ accountId, ...values })
@@ -40,7 +33,7 @@ export async function updateSettings(accountId: string, data: unknown) {
 }
 
 export async function rotateToken(accountId: string, newToken: string) {
-  await requireAuth();
+  await requireAdmin();
   if (!connectedMode()) throw new Error('Apenas para uma conta conectada');
   const [acc] = await db.select().from(accounts).where(eq(accounts.id, accountId));
   if (!acc || !matchingInstallation(acc)) throw new Error('Conta indisponível');
@@ -61,7 +54,7 @@ export async function rotateToken(accountId: string, newToken: string) {
 }
 
 export async function startLogin(accountId: string | null) {
-  const { email } = await requireAuth();
+  const { email } = await requireAdmin();
   const id = loginId();
   if (!id || !email || !z.string().uuid().nullable().safeParse(accountId).success) throw new Error('Login indisponível');
   const [base] = await db.select().from(accounts).where(accountId ? eq(accounts.id, accountId) : undefined).limit(1);
@@ -89,7 +82,7 @@ async function authorized(token: unknown) {
 }
 
 export async function findAccounts(token: unknown) {
-  await requireAuth();
+  await requireAdmin();
   const access = await authorized(token);
   if (!access) return null;
   const known = new Set((await db.select({ igUserId: accounts.igUserId }).from(accounts)).map(row => row.igUserId));
@@ -97,7 +90,7 @@ export async function findAccounts(token: unknown) {
 }
 
 export async function connectAccounts(token: unknown, ids: unknown) {
-  await requireAuth();
+  await requireAdmin();
   const chosen = chosenIds.safeParse(ids);
   const access = chosen.success ? await authorized(token) : null;
   if (!chosen.success || !access) return null;
@@ -117,7 +110,7 @@ export async function connectAccounts(token: unknown, ids: unknown) {
 }
 
 export async function subscribe(accountId: string) {
-  await requireAuth();
+  await requireAdmin();
   if (process.env.MANOCHAT_MODE !== 'live' || !z.string().uuid().safeParse(accountId).success) return false;
   const [account] = await db.select().from(accounts).where(and(eq(accounts.id, accountId), eq(accounts.isActive, true)));
   if (!account || !matchingInstallation(account)) return false;
@@ -125,7 +118,7 @@ export async function subscribe(accountId: string) {
 }
 
 export async function revokeToken(accountId: string) {
-  await requireAuth();
+  await requireAdmin();
   if (!connectedMode()) throw new Error('Modo de demonstração');
   const test = process.env.MANOCHAT_MODE === 'test';
   await db.transaction(async tx => {
@@ -157,7 +150,7 @@ function currentTest(accountId: string, revision: number) {
 }
 
 export async function saveTestVisitors(accountId: string, input: unknown) {
-  await requireAuth();
+  await requireAdmin();
   const parsed = visitorSettings.safeParse(input);
   if (process.env.MANOCHAT_MODE !== 'test' || !parsed.success || !z.string().uuid().safeParse(accountId).success) return false;
   const { ids, replies, revision } = parsed.data;
@@ -178,7 +171,7 @@ export async function saveTestVisitors(accountId: string, input: unknown) {
 }
 
 export async function createVisitorInvite(accountId: string, revision: number) {
-  await requireAuth();
+  await requireAdmin();
   if (process.env.MANOCHAT_MODE !== 'test' || !z.string().uuid().safeParse(accountId).success ||
       !visitorSettings.shape.revision.safeParse(revision).success) return '';
   const code = 'mc' + randomBytes(16).toString('hex');

@@ -28,7 +28,7 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', meta);
   meta.mockClear();
   queue.mockReset();
-  session.mockReset().mockResolvedValue({ user: {} });
+  session.mockReset().mockResolvedValue({ user: { role: 'admin' } });
   refused.clear();
   assigned = all;
   await db.delete(accounts);
@@ -105,7 +105,7 @@ it('exige sessão e o ambiente real', async () => {
   await expect(findAccounts('compartilhado')).rejects.toThrow('unauthorized');
   await expect(connectAccounts('compartilhado', ['202'])).rejects.toThrow('unauthorized');
   await expect(subscribe(id)).rejects.toThrow('unauthorized');
-  session.mockResolvedValue({ user: {} });
+  session.mockResolvedValue({ user: { role: 'admin' } });
   for (const mode of ['demo', 'test']) {
     vi.stubEnv('MANOCHAT_MODE', mode);
     expect(await findAccounts('compartilhado')).toBeNull();

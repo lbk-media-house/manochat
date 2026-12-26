@@ -8,7 +8,7 @@ import { enableModeration, setModerationEnabled } from '@/app/(admin)/moderation
 import { POST } from '@/app/api/keywords/route';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('next-auth', () => ({ getServerSession: async () => ({ user: {} }) }));
+vi.mock('next-auth', () => ({ getServerSession: async () => ({ user: { role: 'admin' } }) }));
 
 const token = 'f'.repeat(64);
 const link = (code: string) => 'https://www.instagram.com/p/' + code + '/';

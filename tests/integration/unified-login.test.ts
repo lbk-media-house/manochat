@@ -12,7 +12,7 @@ import { processEvent } from '@/worker/handlers/process-event';
 import { eq, sql } from 'drizzle-orm';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => ({ user: {} })) }));
+vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => ({ user: { role: 'admin' } })) }));
 const queue = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/queue/boss', () => ({ QUEUE_PROCESS_EVENT: 'test', getBoss: async () => ({ send: queue }) }));
 

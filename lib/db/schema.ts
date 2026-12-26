@@ -27,11 +27,15 @@ export const accounts = pgTable('accounts', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 });
 
+export const roles = ['admin', 'member'] as const;
+export type Role = (typeof roles)[number];
+
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
   name: text('name'),
+  role: text('role', { enum: roles }).notNull(),
   totpSecret: text('totp_secret'),
   totpEnabled: boolean('totp_enabled').notNull().default(false),
   totpBackupCodes: text('totp_backup_codes').array(),
@@ -42,6 +46,19 @@ export const totpSetupPending = pgTable('totp_setup_pending', {
   userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
   secretEncrypted: text('secret_encrypted').notNull(),
   backupCodesHashed: text('backup_codes_hashed').array().notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull()
+});
+
+export const invites = pgTable('invites', {
+  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+  // Um convite por pessoa. Outro convite para o mesmo e-mail invalida o anterior.
+  email: text('email').notNull().unique('invites_email_unique'),
+  role: text('role', { enum: roles }).notNull(),
+  // O convite só vale enquanto quem o criou administrar o painel.
+  createdBy: uuid('created_by').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  // SHA-256 do código no endereço.
+  hash: text('hash').notNull().unique('invites_hash_unique'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull()
 });
 
@@ -211,6 +228,8 @@ export const readKeys = pgTable('read_keys', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
   name: text('name').notNull(),
   // SHA-256 da chave. O valor só aparece na criação.
+  // Vazio nas chaves anteriores à equipe. Nas demais, vale a mesma regra dos convites.
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'cascade' }),
   hash: text('hash').notNull().unique('read_keys_hash_unique'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),

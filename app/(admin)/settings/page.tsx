@@ -5,9 +5,8 @@ import { loginId } from '@/lib/ig/oauth';
 import { asc, eq, sql } from 'drizzle-orm';
 import Link from 'next/link';
 import { selectedAccount } from '@/lib/accounts';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
-import { Settings as SettingsIcon, AtSign, Sliders, ShieldOff, KeyRound, Plus, RefreshCw } from 'lucide-react';
+import { currentUser } from '@/lib/session';
+import { Settings as SettingsIcon, AtSign, Sliders, ShieldOff, KeyRound, Plus, RefreshCw, Users } from 'lucide-react';
 import { updateSettings, rotateToken, revokeToken, subscribe } from './actions';
 import { TestVisitors } from '@/components/test-visitors';
 import { InstagramLogin } from '@/components/instagram-login';
@@ -27,6 +26,17 @@ export const dynamic = 'force-dynamic';
 
 export default async function SettingsPage({searchParams}: {searchParams:Promise<{account?:string; connection?:string; subscription?:string; saved?:string}>}) {
   const { account: wanted, connection, subscription, saved } = await searchParams;
+  const user = await currentUser();
+  const [me] = user ? await db.select().from(users).where(eq(users.id, user.id)) : [];
+  if (!me) redirect('/login');
+  const security = <SecuritySection enabled={me.totpEnabled} remainingBackupCodes={me.totpBackupCodes?.length ?? 0} />;
+  if (me.role !== 'admin') return (
+    <div className="max-w-2xl space-y-6">
+      <h1 className="text-xl font-semibold flex items-center gap-2"><SettingsIcon className="w-5 h-5 text-muted-foreground" /> Configurações</h1>
+      <p className="text-sm text-pretty text-muted-foreground">As contas e os ajustes de envio ficam com quem administra o painel.</p>
+      {security}
+    </div>
+  );
   const all = await db.select({
     id: accounts.id, igLogin: accounts.igLogin, igUsername: accounts.igUsername, isActive: accounts.isActive,
     tokenExpiresAt: accounts.tokenExpiresAt,
@@ -45,17 +55,6 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
   const login = loginId() !== null;
   const { expired, overdue } = acc;
   const [s] = await db.select().from(settings).where(eq(settings.accountId, acc.id)).limit(1);
-
-  const session = await getServerSession(authOptions);
-  let totpEnabled = false;
-  let backupRemaining = 0;
-  if (session?.user?.email) {
-    const [u] = await db.select().from(users).where(eq(users.email, session.user.email)).limit(1);
-    if (u) {
-      totpEnabled = u.totpEnabled;
-      backupRemaining = u.totpBackupCodes?.length ?? 0;
-    }
-  }
 
   async function saveSettings(formData: FormData) {
     'use server';
@@ -158,7 +157,15 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
           </form>
         </>}
       </Card>
-      <SecuritySection enabled={totpEnabled} remainingBackupCodes={backupRemaining} />
+      {security}
+
+      <Card className="flex-row flex-wrap items-center justify-between gap-3 p-6">
+        <div className="min-w-0 flex-1 basis-56 space-y-1">
+          <h2 className="font-semibold flex items-center gap-2"><Users className="w-4 h-4 text-muted-foreground" /> Equipe</h2>
+          <p className="text-sm text-pretty text-muted-foreground">Convide pessoas e escolha o que cada uma pode mudar.</p>
+        </div>
+        <Button nativeButton={false} size="sm" variant="outline" render={<Link href="/settings/team" />}>Ver equipe</Button>
+      </Card>
 
       <Card className="flex-row flex-wrap items-center justify-between gap-3 p-6">
         <div className="min-w-0 flex-1 basis-56 space-y-1">

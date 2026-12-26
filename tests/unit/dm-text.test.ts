@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { personalize } from '@/lib/dm-text';
+import { dmMessage } from '@/lib/api/keyword-input';
 import { extractUrl } from '@/lib/extract-url';
 import nextConfig from '@/next.config.mjs';
 
@@ -14,6 +15,15 @@ it.each([
   expect(personalize(text, 'ana.exemplo')).toBe(known);
   expect(personalize(text, null)).toBe(unknown);
   expect(personalize(text, '<b>')).toBe(unknown);
+});
+
+it('um texto enorme não trava o processo', () => {
+  for (const fill of ['\n', ' ', '. ', ',']) {
+    const text = 'x' + fill.repeat(300_000 / fill.length) + 'y {username}', start = performance.now();
+    expect(personalize(text, null)).toBe(text.slice(0, -' {username}'.length));
+    expect(dmMessage.safeParse(text).success).toBe(false);
+    expect(performance.now() - start).toBeLessThan(1000);
+  }
 });
 
 it('mostra inteiro o destino de um botão com parênteses', () => {

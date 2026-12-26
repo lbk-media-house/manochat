@@ -17,7 +17,8 @@ export const replyFits = (text: string) => new TextEncoder().encode(text).length
 export function personalize(text: string, username: string | null) {
   if (!text.includes(NAME)) return text;
   if (username && /^[\w.]{1,30}$/.test(username)) return text.replaceAll(NAME, username);
+  // Cada sequência de espaços é lida uma vez só. Senão, um texto longo com muitas quebras trava o processo.
   return text.replace(/\(@?\{username\}\)/g, NAME)
-    .replace(/(^|[.!?]\s+|\n\s*)@?\{username\}[\s,.;:!]*(\S?)/gu, (_, before: string, next: string) => before + next.toUpperCase())
-    .replace(/,?\s*@?\{username\}/g, '');
+    .replace(/(^|[.!?]\s+|\n[^\S\n]*)@?\{username\}[\s,.;:!]*(\S?)/gu, (_, before: string, next: string) => before + next.toUpperCase())
+    .replace(/(?:,|(?<!\s))\s*@?\{username\}/g, '');
 }

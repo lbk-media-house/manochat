@@ -30,7 +30,7 @@ beforeEach(async () => {
     await db.insert(dedupSends).values({ accountId, fromIgUserId: key, metaObjectId: 'post', keywordId, sentAt: date });
     const email = key + '@example.invalid';
     await db.insert(authAttempts).values({ email, success: false, attemptedAt: date });
-    const [user] = await db.insert(users).values({ email, passwordHash: '' }).returning();
+    const [user] = await db.insert(users).values({ email, passwordHash: '', role: 'admin' }).returning();
     await db.insert(totpSetupPending).values({
       userId: user.id, secretEncrypted: '', backupCodesHashed: [],
       expiresAt: key === 'antigo' ? old : new Date(Date.now() + 60_000)

@@ -14,7 +14,7 @@ import { moderateComment } from '@/lib/llm/moderator';
 import { postCommentOnMedia, sendDmToCommenter, sendDmToUser, setCommentHidden } from '@/lib/meta/client';
 
 const queue = vi.hoisted(() => vi.fn());
-vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => ({ user: {} })) }));
+vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => ({ user: { role: 'admin' } })) }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/lib/queue/boss', () => ({ QUEUE_PROCESS_EVENT: 'test', getBoss: async () => ({ send: queue }) }));
 vi.mock('@/lib/llm/classifier', () => ({ classifyIntent: vi.fn() }));

@@ -4,10 +4,12 @@ import { InstagramLogin } from '@/components/instagram-login';
 import { Card } from '@/components/ui/card';
 import { instagramLogin } from '@/lib/ig/login';
 import { loginId } from '@/lib/ig/oauth';
+import { adminPage } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ConnectPage({ searchParams }: { searchParams: Promise<{ login?: string }> }) {
+  await adminPage();
   if (process.env.MANOCHAT_MODE !== 'live') redirect('/settings');
   const { login } = await searchParams;
   const unified = instagramLogin() === 'unified';

@@ -2,23 +2,21 @@
 import { db, users, totpSetupPending } from '@/lib/db';
 import { eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { requireUser } from '@/lib/session';
 import { encrypt, decrypt } from '@/lib/crypto';
 import { buildSetup, verifyTotp, consumeBackupCode, type TotpSetup } from '@/lib/totp';
 
 const SETUP_TTL_MIN = 10;
 
-async function requireUser() {
-  const s = await getServerSession(authOptions);
-  if (!s?.user?.email) throw new Error('unauthorized');
-  const [u] = await db.select().from(users).where(eq(users.email, s.user.email)).limit(1);
+async function ownRecord() {
+  const { id } = await requireUser();
+  const [u] = await db.select().from(users).where(eq(users.id, id));
   if (!u) throw new Error('user not found');
   return u;
 }
 
 export async function startTotpSetup(): Promise<{ qrSvg: string; secret: string; backupCodes: string[] }> {
-  const u = await requireUser();
+  const u = await ownRecord();
   if (u.totpEnabled) throw new Error('2FA já está ativado. Desative primeiro.');
   const setup: TotpSetup = await buildSetup(u.email);
   const expiresAt = new Date(Date.now() + SETUP_TTL_MIN * 60_000);
@@ -33,7 +31,7 @@ export async function startTotpSetup(): Promise<{ qrSvg: string; secret: string;
 }
 
 export async function confirmTotpSetup(code: string): Promise<{ ok: boolean; error?: string }> {
-  const u = await requireUser();
+  const u = await ownRecord();
   if (u.totpEnabled) return { ok: false, error: '2FA já ativado.' };
   const [pending] = await db.select().from(totpSetupPending)
     .where(eq(totpSetupPending.userId, u.id))
@@ -56,7 +54,7 @@ export async function confirmTotpSetup(code: string): Promise<{ ok: boolean; err
 }
 
 export async function disableTotp(code: string): Promise<{ ok: boolean; error?: string }> {
-  const u = await requireUser();
+  const u = await ownRecord();
   if (!u.totpEnabled || !u.totpSecret) return { ok: false, error: '2FA não está ativo.' };
   const trimmed = code.trim();
   let valid = false;
@@ -78,7 +76,7 @@ export async function disableTotp(code: string): Promise<{ ok: boolean; error?: 
 }
 
 export async function cancelTotpSetup(): Promise<void> {
-  const u = await requireUser();
+  const u = await ownRecord();
   await db.delete(totpSetupPending).where(eq(totpSetupPending.userId, u.id));
   revalidatePath('/settings');
 }

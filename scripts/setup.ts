@@ -38,7 +38,7 @@ async function setup() {
       const email = z.string().email().parse(process.env.ADMIN_EMAIL).toLowerCase();
       const password = z.string().min(14).refine(v=>Buffer.byteLength(v)<=72).parse(process.env.ADMIN_PASSWORD);
       if (password === key) throw new Error('Use valores independentes');
-      await tx.insert(users).values({email, name:'Administrador', passwordHash:await bcrypt.hash(password,12)});
+      await tx.insert(users).values({email, name:'Administrador', role:'admin', passwordHash:await bcrypt.hash(password,12)});
     }
     for (const identity of identities) {
       const [account] = await tx.insert(accounts).values({igLogin, igUserId:identity.user_id,
