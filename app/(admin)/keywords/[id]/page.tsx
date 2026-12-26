@@ -1,4 +1,7 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { ChartLine } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { db, keywords, igMedia } from '@/lib/db';
 import { listAccounts } from '@/lib/accounts';
 import { activeButtons, buttonClicks } from '@/lib/links';
@@ -32,7 +35,10 @@ export default async function EditKeywordPage({ params: paramsPromise }: { param
   const update = updateKeyword.bind(null, k.id);
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Editar: {k.primaryTerm}</h1>
+      <div className="flex max-w-2xl flex-wrap items-center justify-between gap-3">
+        <h1 className="min-w-0 text-xl font-semibold break-words">Editar: {k.primaryTerm}</h1>
+        <Button nativeButton={false} variant="outline" size="sm" render={<Link href={`/keywords/${k.id}/results`} />}><ChartLine /> Ver resultados</Button>
+      </div>
       {account && <p className="text-sm text-muted-foreground">Regra de @{account.igUsername}</p>}
       <KeywordForm accountId={k.accountId} initial={{ ...k, buttons }} onSubmit={update} onResolveMedia={resolveMedia} />
     </div>

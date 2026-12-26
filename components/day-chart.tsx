@@ -4,19 +4,23 @@ import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { axisTicks, shortDay } from '@/lib/metrics-summary';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
-type Day = { day: string; followers: number | null; newFollowers: number | null };
+export interface Day { day: string; values: (number | null)[] }
+/** Sem cor, a medida aparece na leitura do dia e na tabela, mas não no gráfico. */
+export interface Measure { label: string; unit: string; color?: string }
 
 const number = (value: number) => value.toLocaleString('pt-BR');
 
-export function FollowerChart({ days }: { days: Day[] }) {
-  const points = days.filter((day): day is Day & { followers: number } => day.followers !== null);
+/** Linhas por dia. A primeira medida define os dias desenhados. */
+export function DayChart({ name, days, measures, fromZero = false }: { name: string; days: Day[]; measures: Measure[]; fromZero?: boolean }) {
+  const points = days.filter(day => day.values[0] !== null);
+  const lines = measures.flatMap((measure, i) => measure.color ? [{ ...measure, color: measure.color, of: (point: Day) => point.values[i] ?? 0 }] : []);
   const [active, setActive] = useState<number | null>(null);
   if (points.length < 2) {
     return <p className="py-8 text-center text-sm text-muted-foreground">O gráfico aparece quando houver pelo menos dois dias registrados.</p>;
   }
 
-  const totals = points.map(point => point.followers);
-  const ticks = axisTicks(Math.min(...totals), Math.max(...totals));
+  const totals = points.flatMap(point => lines.map(line => line.of(point)));
+  const ticks = axisTicks(fromZero ? 0 : Math.min(...totals), Math.max(...totals));
   const [low, high] = [ticks[0], ticks.at(-1)!];
   const start = Date.parse(points[0].day);
   const span = Date.parse(points.at(-1)!.day) - start;
@@ -40,6 +44,11 @@ export function FollowerChart({ days }: { days: Day[] }) {
 
   return (
     <div className="space-y-3">
+      {lines.length > 1 && (
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          {lines.map(line => <li key={line.label} className="flex items-center gap-2"><span className="h-0.5 w-4 rounded-full" style={{ background: line.color }} />{line.label}</li>)}
+        </ul>
+      )}
       <div className="flex gap-2 text-xs text-muted-foreground tabular-nums">
         <div className="relative h-44 shrink-0" aria-hidden="true">
           {/* O maior rótulo define a largura da coluna. */}
@@ -48,23 +57,31 @@ export function FollowerChart({ days }: { days: Day[] }) {
         </div>
         <div className="min-w-0 flex-1">
           <div role="group" tabIndex={0} className="relative h-44 touch-pan-y rounded-sm outline-offset-4 focus-visible:outline-2"
-            aria-label={`Seguidores por dia, de ${number(totals[0])} em ${shortDay(points[0].day)} a ${number(totals[last])} em ${shortDay(points[last].day)}. Use as setas para percorrer.`}
+            aria-label={`${name}, de ${number(lines[0].of(points[0]))} em ${shortDay(points[0].day)} a ${number(lines[0].of(points[last]))} em ${shortDay(points[last].day)}. Use as setas para percorrer.`}
             onPointerMove={track} onPointerDown={track} onPointerLeave={() => setActive(null)}
             onFocus={() => setActive(active ?? last)} onBlur={() => setActive(null)} onKeyDown={step}>
             {ticks.map(tick => <div key={tick} className="absolute inset-x-0 h-px bg-border/50" style={{ top: y(tick) + '%' }} />)}
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
-              <polyline points={points.map(point => `${x(point)},${y(point.followers)}`).join(' ')} fill="none" stroke="var(--chart-2)"
-                strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+              {lines.map(line => (
+                <polyline key={line.label} points={points.map(point => `${x(point)},${y(line.of(point))}`).join(' ')} fill="none" stroke={line.color}
+                  strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+              ))}
             </svg>
             {current && <div className="absolute inset-y-0 w-px bg-muted-foreground" style={{ left: x(current) + '%' }} />}
-            <div className="absolute size-2.5 -translate-1/2 rounded-full bg-chart-2 ring-2 ring-card"
-              style={{ left: x(current ?? points[last]) + '%', top: y((current ?? points[last]).followers) + '%' }} />
+            {lines.map(line => (
+              <div key={line.label} className="absolute size-2.5 -translate-1/2 rounded-full ring-2 ring-card"
+                style={{ background: line.color, left: x(current ?? points[last]) + '%', top: y(line.of(current ?? points[last])) + '%' }} />
+            ))}
             {current && (
               <div role="status" className="pointer-events-none absolute top-0 z-10 rounded-md border bg-popover px-2.5 py-1.5 whitespace-nowrap text-popover-foreground shadow-md"
                 style={x(current) > 50 ? { right: `calc(${100 - x(current)}% + 10px)` } : { left: `calc(${x(current)}% + 10px)` }}>
                 <p className="text-muted-foreground">{shortDay(current.day)}</p>
-                <p className="font-medium">{number(current.followers)} seguidores</p>
-                {current.newFollowers !== null && <p>{number(current.newFollowers)} novos no dia</p>}
+                {measures.map((measure, i) => current.values[i] !== null && (
+                  <p key={measure.label} className="flex items-center gap-2">
+                    {lines.length > 1 && <span className="h-0.5 w-3 rounded-full" style={{ background: measure.color }} />}
+                    <span><span className="font-medium">{number(current.values[i])}</span> {measure.unit}</span>
+                  </p>
+                ))}
               </div>
             )}
           </div>
@@ -78,14 +95,17 @@ export function FollowerChart({ days }: { days: Day[] }) {
         <div className="mt-2 max-h-72 overflow-y-auto">
           <Table>
             <TableHeader><TableRow>
-              <TableHead className="px-0">Dia</TableHead><TableHead className="text-right">Seguidores</TableHead><TableHead className="px-0 text-right">Novos no dia</TableHead>
+              <TableHead className="px-0">Dia</TableHead>
+              {measures.map(measure => <TableHead key={measure.label} className="text-right last:pr-0">{measure.label}</TableHead>)}
             </TableRow></TableHeader>
             <TableBody>
               {days.toReversed().map(day => (
                 <TableRow key={day.day}>
                   <TableCell className="px-0 tabular-nums">{shortDay(day.day)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{day.followers === null ? '-' : number(day.followers)}</TableCell>
-                  <TableCell className="px-0 text-right tabular-nums">{day.newFollowers === null ? '-' : number(day.newFollowers)}</TableCell>
+                  {measures.map((measure, i) => {
+                    const value = day.values[i];
+                    return <TableCell key={measure.label} className="text-right tabular-nums last:pr-0">{value === null ? '-' : number(value)}</TableCell>;
+                  })}
                 </TableRow>
               ))}
             </TableBody>

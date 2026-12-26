@@ -5,7 +5,7 @@ import { MAX_BUTTONS } from '@/lib/dm-text';
 import { saveButtons } from '@/lib/links';
 import { intentModes } from '@/lib/intent/types';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
@@ -40,6 +40,13 @@ export async function toggleActive(id: string, active: boolean) {
   await requireAuth();
   await db.update(keywords).set({ isActive: active, updatedAt: new Date() }).where(eq(keywords.id, id));
   revalidatePath('/keywords');
+}
+
+/** Abre ou fecha o relatório público. Ao reabrir, o endereço muda. */
+export async function shareReport(id: string, open: boolean) {
+  await requireAuth();
+  await db.update(keywords).set({ reportToken: open === true ? sql`coalesce(${keywords.reportToken}, gen_random_uuid())` : null }).where(eq(keywords.id, id));
+  revalidatePath(`/keywords/${id}/results`);
 }
 
 export async function resolveMedia(accountId: string, url: string) {
