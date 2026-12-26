@@ -207,6 +207,16 @@ export const authAttempts = pgTable('auth_attempts', {
   ipRecent: index('auth_attempts_ip_recent').on(t.ip, t.attemptedAt.desc())
 }));
 
+export const readKeys = pgTable('read_keys', {
+  id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+  name: text('name').notNull(),
+  // SHA-256 da chave. O valor só aparece na criação.
+  hash: text('hash').notNull().unique('read_keys_hash_unique'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true })
+});
+
 export const settings = pgTable('settings', {
   accountId: uuid('account_id').primaryKey().references(() => accounts.id, { onDelete: 'cascade' }),
   globalUserCooldownH: integer('global_user_cooldown_h'),
