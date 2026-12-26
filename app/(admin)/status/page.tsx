@@ -55,7 +55,7 @@ export default async function StatusPage() {
           </Check>
           {process.env.MANOCHAT_MODE === 'live' && (
             <Check ok name="Comentários sem aviso da Meta">
-              {!recoveryEnabled() ? 'A busca está desligada. Para ligar, defina MANOCHAT_RECOVER_COMMENTS=on no ambiente da instalação.'
+              {!recoveryEnabled() ? <>A busca está desligada. Para ligar, defina no ambiente da instalação: <code className="block text-xs">MANOCHAT_RECOVER_COMMENTS=on</code></>
                 : recovered ? `A busca encontrou ${plural(recovered, 'comentário', 'comentários')} nas últimas 24 horas. Se o número crescer, confira a assinatura do webhook no app da Meta.` : 'Nenhum nas últimas 24 horas.'}
             </Check>
           )}
