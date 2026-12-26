@@ -1,7 +1,7 @@
 export function Sparkline({ buckets, labels, height = 80 }: { buckets: number[]; labels: string[]; height?: number }) {
   const max = Math.max(...buckets, 1);
   const n = buckets.length;
-  const labelStep = n <= 14 ? 1 : Math.ceil(n / 10);
+  const labelStep = n <= 7 ? 1 : Math.ceil(n / 5);
 
   return (
     <div className="w-full">
@@ -29,7 +29,7 @@ export function Sparkline({ buckets, labels, height = 80 }: { buckets: number[];
       </svg>
       <div className="flex w-full mt-2 px-[5px]">
         {labels.map((lab, i) => (
-          <div key={i} className="flex-1 text-[10px] text-muted-foreground text-center tabular-nums truncate">
+          <div key={i} className="flex w-0 flex-1 justify-center text-[10px] whitespace-nowrap text-muted-foreground tabular-nums">
             {i % labelStep === 0 ? lab : ''}
           </div>
         ))}

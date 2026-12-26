@@ -76,6 +76,24 @@ export async function ruleResults(keywordId: string, days: number) {
 }
 export type Results = Awaited<ReturnType<typeof ruleResults>>;
 
+/** Da mensagem recebida ao clique, em uma conta ou em todas. */
+export async function funnel(since: Date, accountId?: string) {
+  const [row] = await db.execute(sql`
+    select count(*)::int as received,
+      (count(*) filter (where matched_keyword_id is not null or status in ('matched_sent', 'matched_failed', 'held', 'deduped', 'rate_limited')))::int as matched,
+      (count(*) filter (where status = 'matched_sent'))::int as sent,
+      (count(*) filter (where l.clicked is not null))::int as linked,
+      (count(*) filter (where l.clicked))::int as clicked,
+      (count(*) filter (where status = 'held'))::int as held,
+      (count(*) filter (where decision_reason = 'forcado'))::int as released,
+      (count(*) filter (where status in ('matched_failed', 'rate_limited')))::int as failed
+    from events
+    left join lateral (select bool_or(clicks > 0) as clicked from link_sends
+      where events.status = 'matched_sent' and event_id = events.id and delivered) l on true
+    where received_at >= ${since.toISOString()}::timestamptz and status <> 'self_ignored' ${accountId ? sql`and account_id = ${accountId}` : sql``}`);
+  return { ...row } as unknown as Record<'received' | 'matched' | 'sent' | 'linked' | 'clicked' | 'held' | 'released' | 'failed', number>;
+}
+
 const rule = { id: keywords.id, primaryTerm: keywords.primaryTerm, reportToken: keywords.reportToken, account: accounts.igUsername };
 const rules = () => db.select(rule).from(keywords).innerJoin(accounts, eq(accounts.id, keywords.accountId));
 
