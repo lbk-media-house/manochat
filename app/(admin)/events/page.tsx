@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { decisionReasonLabel } from '@/lib/intent/types';
-import { releaseEvent } from './actions';
+import { releaseEvent, simulateTap } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,14 +28,18 @@ const STATUS_BADGES: Record<string, { variant: 'secondary' | 'outline' | 'destru
   self_ignored: { variant: 'outline', className: 'text-muted-foreground' },
   pending: { variant: 'outline', className: 'text-accent-foreground border-accent-foreground/40' },
   held: { variant: 'outline', className: 'text-primary border-primary/40' },
+  awaiting_tap: { variant: 'outline', className: 'text-accent-foreground border-accent-foreground/40' },
+  step_answered: { variant: 'outline', className: 'text-muted-foreground' },
   moderated: { variant: 'outline', className: 'text-primary border-primary/40' }
 };
 
-const STATUS_TABS = ['all', 'matched_sent', 'held', 'moderated', 'no_match', 'deduped', 'matched_failed', 'rate_limited', 'pending'];
+const STATUS_TABS = ['all', 'matched_sent', 'awaiting_tap', 'held', 'moderated', 'no_match', 'deduped', 'matched_failed', 'rate_limited', 'pending'];
 
 const TEST_LABELS: Record<string, string> = {
   test_identified: 'Visitante identificado', test_received: 'Recebido sem envio', test_blocked: 'Envio bloqueado'
 };
+
+const LABELS: Record<string, string> = { ...TEST_LABELS, awaiting_tap: 'Aguardando toque', step_answered: 'Respondeu ao botão' };
 
 function buildHref(params: Record<string, string | number | undefined>): string {
   const sp = new URLSearchParams();
@@ -71,7 +75,7 @@ export default async function EventsPage({ searchParams: searchParamsPromise }: 
   const rows = await db.select({
     id: events.id, eventType: events.eventType, fromUsername: events.fromUsername, fromIgUserId: events.fromIgUserId,
     rawText: events.rawText, status: events.status, statusDetail: events.statusDetail, receivedAt: events.receivedAt,
-    decisionReason: events.decisionReason,
+    decisionReason: events.decisionReason, secondSentAt: events.secondSentAt,
     keywordTerm: keywords.primaryTerm, account: accounts.igUsername
   }).from(events).innerJoin(accounts, eq(accounts.id, events.accountId))
     .leftJoin(keywords, eq(events.matchedKeywordId, keywords.id))
@@ -124,7 +128,7 @@ export default async function EventsPage({ searchParams: searchParamsPromise }: 
                   ? 'bg-secondary text-secondary-foreground'
                   : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
               )}
-            >{TEST_LABELS[s] ?? s}</a>
+            >{LABELS[s] ?? s}</a>
           );
         })}
       </div>
@@ -160,13 +164,19 @@ export default async function EventsPage({ searchParams: searchParamsPromise }: 
                   <TableCell className="max-w-xs truncate" title={r.rawText ?? ''}>{r.rawText ?? '-'}</TableCell>
                   <TableCell>{r.keywordTerm ?? '-'}</TableCell>
                   <TableCell className="text-muted-foreground">
-                    {decisionReasonLabel(r.decisionReason)}
+                    {r.decisionReason || !r.secondSentAt ? decisionReasonLabel(r.decisionReason) : ''}
+                    {r.secondSentAt && <span className="block">2ª mensagem enviada</span>}
                   </TableCell>
-                  <TableCell><Badge variant={badge.variant} className={badge.className}>{TEST_LABELS[r.status] ?? r.status}</Badge></TableCell>
+                  <TableCell><Badge variant={badge.variant} className={badge.className}>{LABELS[r.status] ?? r.status}</Badge></TableCell>
                   <TableCell className="text-right">
                     {r.status === 'held' && (
                       <form action={releaseEvent.bind(null, r.id)}>
                         <Button type="submit" variant="outline" size="sm">Enviar mesmo assim</Button>
+                      </form>
+                    )}
+                    {r.status === 'awaiting_tap' && process.env.MANOCHAT_MODE === 'demo' && (
+                      <form action={simulateTap.bind(null, r.id)}>
+                        <Button type="submit" variant="outline" size="sm">Simular toque</Button>
                       </form>
                     )}
                   </TableCell>

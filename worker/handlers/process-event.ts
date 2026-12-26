@@ -1,16 +1,22 @@
-import { type Transaction, db, events as eventsTable, accounts as accountsTable, keywords as kwTable, dedupSends, linkSends, settings as settingsTable, igMedia, moderatedMedia, moderationActions } from '@/lib/db';
-import { eq, and, gt, isNull, or, sql } from 'drizzle-orm';
+import { type Keyword, type Step, type Transaction, db, events as eventsTable, accounts as accountsTable, keywords as kwTable, dedupSends, linkSends, settings as settingsTable, igMedia, moderatedMedia, moderationActions } from '@/lib/db';
+import { eq, and, desc, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { mayProcess } from '@/lib/test-visitors';
 import { matchKeyword } from '@/lib/matching/match';
-import { findUsername, sendDmToCommenter, sendDmToUser, postCommentOnMedia, setCommentHidden, MetaError } from '@/lib/meta/client';
+import { findUsername, followsAccount, sendDmToCommenter, sendDmToUser, postCommentOnMedia, setCommentHidden, MetaError } from '@/lib/meta/client';
 import { activeButtons, trackedButtons } from '@/lib/links';
 import { personalize } from '@/lib/dm-text';
 import { decrypt } from '@/lib/crypto';
+import { getBoss, QUEUE_PROCESS_EVENT, QUEUE_SECOND_MESSAGE } from '@/lib/queue/boss';
+import { tapPayload } from '@/lib/meta/parser';
+import { registerTap, TAPPABLE } from '@/lib/steps';
 import { logger } from '@/lib/logger';
 import { buildSignals } from '@/lib/intent/signals';
 import { accountIntentMode, decide, matchesReviewPhrase } from '@/lib/intent/gate';
 import { classifyIntent } from '@/lib/llm/classifier';
 import { moderateComment } from '@/lib/llm/moderator';
+
+// O Instagram pode demorar a registrar quem acabou de seguir.
+const FOLLOW_DELAY = 15_000;
 
 export async function processEvent(eventId: string): Promise<void> {
   let decisionReasonForSend = 'intencao_clara';
@@ -50,7 +56,10 @@ export async function processEvent(eventId: string): Promise<void> {
     return;
   }
 
-  if (!testing && event.eventType === 'comment' && event.metaEventId && event.metaObjectId && !force) {
+  const tapped = event.tappedAt !== null;
+  if (!testing && !force && event.eventType === 'dm' && await answersStep()) return;
+
+  if (!testing && event.eventType === 'comment' && event.metaEventId && event.metaObjectId && !force && !tapped) {
     const [moderated] = await db.select().from(moderatedMedia).where(and(
       eq(moderatedMedia.accountId, event.accountId),
       eq(moderatedMedia.mediaId, event.metaObjectId),
@@ -128,19 +137,20 @@ export async function processEvent(eventId: string): Promise<void> {
   // Um comentário achado pela busca ou devolvido à fila pode ser anterior à regra.
   const payload = event.rawPayload as { recovered?: string; since?: string; value?: { media?: { id?: string } } } | null;
   const recovered = payload?.recovered ?? payload?.since;
-  const eligible = force ? rules.filter(rule => rule.id === event.matchedKeywordId)
+  const eligible = force || tapped ? rules.filter(rule => rule.id === event.matchedKeywordId)
     : recovered ? rules.filter(rule => rule.updatedAt <= new Date(recovered)) : rules;
   const specific = mediaId ? matchKeyword(event.rawText, eligible.filter(rule => rule.mediaId === mediaId)) : null;
-  const match = specific ?? matchKeyword(event.rawText, eligible.filter(rule => rule.mediaId === null));
-  if (!match) {
+  // O toque continua um pedido já reconhecido.
+  const match = tapped ? null : specific ?? matchKeyword(event.rawText, eligible.filter(rule => rule.mediaId === null));
+  const found = tapped ? eligible[0] : match?.keyword;
+  if (!found) {
     await db.update(eventsTable).set({ status: 'no_match', forceRequested: null, processedAt: new Date() }).where(eq(eventsTable.id, eventId));
     return;
   }
-  const matched = match.keyword;
-
+  const matched = found;
   const [setting] = await db.select().from(settingsTable).where(eq(settingsTable.accountId, event.accountId)).limit(1);
 
-  if (!force) {
+  if (match && !force) {
     const mode = matched.intentMode ?? accountIntentMode(setting);
     const signals = await buildSignals({
       accountId: event.accountId,
@@ -192,7 +202,7 @@ export async function processEvent(eventId: string): Promise<void> {
   }
 
   const dedupKey = { accountId: event.accountId, fromIgUserId: event.fromIgUserId, metaObjectId: event.metaObjectId ?? '', keywordId: matched.id };
-  if (!force) {
+  if (!force && !tapped) {
     const [dup] = await db.select().from(dedupSends).where(and(
       eq(dedupSends.accountId, dedupKey.accountId),
       eq(dedupSends.fromIgUserId, dedupKey.fromIgUserId),
@@ -205,7 +215,7 @@ export async function processEvent(eventId: string): Promise<void> {
     }
   }
 
-  if (setting?.globalUserCooldownH) {
+  if (setting?.globalUserCooldownH && !tapped) {
     const since = new Date(Date.now() - setting.globalUserCooldownH * 3600_000);
     const [recent] = await db.select().from(dedupSends).where(and(
       eq(dedupSends.accountId, event.accountId),
@@ -219,19 +229,69 @@ export async function processEvent(eventId: string): Promise<void> {
   }
 
   const accessToken = decrypt(acc.igAccessToken);
-  const username = event.fromUsername ?? (matched.dmMessage.includes('{username}') ? await findUsername(event.fromIgUserId, accessToken) : null);
-  const message = personalize(matched.dmMessage, username);
-  const links = await activeButtons(db, matched.id);
+  const step = testing ? null : await nextStep(matched);
+  if (step === 'wait') {
+    await (await getBoss()).send(QUEUE_PROCESS_EVENT, { eventId }, { startAfter: 20 });
+    return;
+  }
+  const text = step === 'opening' ? matched.openingMessage! : step === 'follow' ? matched.followMessage! : matched.dmMessage;
+  const username = event.fromUsername ?? (text.includes('{username}') ? await findUsername(event.fromIgUserId, accessToken) : null);
+  const message = personalize(text, username);
+  const links = step ? [] : await activeButtons(db, matched.id);
   const deliver = async () => {
     // Fora de qualquer transação: a mensagem pode chegar mesmo sem confirmação, e o link precisa abrir.
-    const buttons = await trackedButtons(eventId, links);
-    return event.eventType === 'comment' && event.metaEventId
+    const buttons = step ? [{ title: (step === 'opening' ? matched.openingButton : matched.followButton)!, payload: tapPayload(eventId, step) }]
+      : await trackedButtons(eventId, links);
+    // A Meta aceita uma única resposta privada por comentário. Depois do toque, a conversa já está aberta.
+    return event.eventType === 'comment' && event.metaEventId && !tapped
       ? sendDmToCommenter(event.metaEventId, message, accessToken, acc.igUserId, buttons)
       : sendDmToUser(event.fromIgUserId, message, accessToken, acc.igUserId, buttons);
   };
 
+  // Uma mensagem escrita também vale como toque, se for só o texto do botão ou o termo da regra. Com algo a mais, pode ser uma recusa ou uma dúvida.
+  async function answersStep() {
+    const open = await db.select({ id: eventsTable.id, step: eventsTable.step, status: eventsTable.status, rule: kwTable, phrases: settingsTable.reviewPhrases }).from(eventsTable)
+      .innerJoin(kwTable, eq(kwTable.id, eventsTable.matchedKeywordId)).leftJoin(settingsTable, eq(settingsTable.accountId, eventsTable.accountId))
+      .where(and(
+        eq(eventsTable.accountId, event.accountId), eq(eventsTable.fromIgUserId, event.fromIgUserId), isNotNull(eventsTable.step), isNull(eventsTable.dmSentAt), eq(kwTable.isActive, true),
+        // Quem acabou de tocar ainda está na fila. Escrever em seguida não é outro pedido.
+        or(inArray(eventsTable.status, TAPPABLE), and(eq(eventsTable.status, 'pending'), isNotNull(eventsTable.tappedAt)))
+      )).orderBy(desc(eventsTable.receivedAt)).limit(20);
+    const answered = open.find(({ step, rule, phrases }) => {
+      const title = step === 'opening' ? rule.openingButton : rule.followButton;
+      return !matchesReviewPhrase(event.rawText!, phrases ?? []) &&
+        matchKeyword(event.rawText!, title ? [rule, { ...rule, primaryTerm: title, variations: [] }] : [rule])?.wholeMessage;
+    });
+    if (!answered) return false;
+    const released = await db.transaction(async tx => {
+      await tx.update(eventsTable).set({ status: 'step_answered', processedAt: new Date() }).where(eq(eventsTable.id, eventId));
+      return answered.status !== 'pending' && registerTap(tx, { id: answered.id, accountId: event.accountId, fromIgUserId: event.fromIgUserId, step: answered.step! });
+    });
+    if (released) await (await getBoss()).send(QUEUE_PROCESS_EVENT, { eventId: answered.id });
+    return true;
+  }
+
+  async function nextStep(rule: Keyword): Promise<Step | 'wait' | null> {
+    if (rule.openingMessage && event.eventType === 'comment' && !tapped) return 'opening';
+    if (!rule.followMessage) return null;
+    const follows = await followsAccount(event.fromIgUserId, accessToken);
+    const asked = tapped && event.step === 'follow';
+    // Depois do pedido, a falta de resposta da Meta favorece quem tocou.
+    if (follows || (asked && follows === null)) return null;
+    return asked && Date.now() - event.tappedAt!.getTime() < FOLLOW_DELAY ? 'wait' : 'follow';
+  }
+
   async function recordSend(tx: Transaction, messageId: string) {
-    if (force) {
+    const decisionReason = tapped ? event.decisionReason : force ? 'forcado' : decisionReasonForSend;
+    if (step) {
+      await tx.insert(dedupSends).values(dedupKey).onConflictDoNothing();
+      await tx.update(eventsTable).set({
+        status: 'awaiting_tap', step: step as Step, tappedAt: null, decisionReason, matchedKeywordId: matched.id, forceRequested: null,
+        stepMessageIds: sql`array_append(${eventsTable.stepMessageIds}, ${messageId})`, processedAt: new Date()
+      }).where(eq(eventsTable.id, eventId));
+      return;
+    }
+    if (force || tapped) {
       await tx.insert(dedupSends).values(dedupKey).onConflictDoUpdate({
         target: [dedupSends.accountId, dedupSends.fromIgUserId, dedupSends.metaObjectId, dedupSends.keywordId],
         set: { sentAt: new Date() }
@@ -243,7 +303,7 @@ export async function processEvent(eventId: string): Promise<void> {
     await tx.update(kwTable).set({ timesSent: sql`${kwTable.timesSent} + 1`, lastSentAt: new Date() }).where(eq(kwTable.id, matched.id));
     await tx.update(eventsTable).set({
       status: 'matched_sent',
-      decisionReason: force ? 'forcado' : decisionReasonForSend,
+      decisionReason,
       matchedKeywordId: matched.id,
       forceRequested: null,
       dmSentAt: new Date(),
@@ -292,8 +352,13 @@ export async function processEvent(eventId: string): Promise<void> {
 
   await db.transaction(tx => recordSend(tx, dmRes.messageId));
 
+  // Só quem tocou ou escreveu abriu uma conversa. Nas demais, a Meta recusa outra mensagem.
+  if (!testing && !step && matched.secondMessage && (tapped || event.eventType !== 'comment')) {
+    await (await getBoss()).send(QUEUE_SECOND_MESSAGE, { eventId }, { startAfter: matched.secondDelayMin * 60 });
+  }
+
   const publicText = matched.replyText || setting?.defaultReplyText;
-  if (!testing && publicText && event.eventType === 'comment' && event.metaObjectId) {
+  if (!testing && !tapped && publicText && event.eventType === 'comment' && event.metaObjectId) {
     try {
       // Em um anúncio, a resposta fica onde a pessoa comentou.
       await postCommentOnMedia(payload?.value?.media?.id ?? event.metaObjectId, personalize(publicText, username), accessToken);

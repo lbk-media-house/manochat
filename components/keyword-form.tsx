@@ -4,6 +4,7 @@ import { IntentModeField } from '@/components/intent-settings';
 import type { IntentMode } from '@/lib/intent/types';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { ButtonFields, type DmButton } from '@/components/button-fields';
+import { StepFields, stepsFit, type Steps } from '@/components/step-fields';
 import { dmFits } from '@/lib/dm-text';
 import { NEXT_POST } from '@/lib/next-post';
 import { useState } from 'react';
@@ -22,8 +23,8 @@ interface Props {
   /** Só na criação. Uma regra salva não muda de conta. */
   accounts?: AccountOption[];
   accountId: string;
-  initial?: { id?: string; intentMode: IntentMode | null; primaryTerm: string; variations: string[]; dmMessage: string; replyText: string | null; isActive: boolean; fuzzyEnabled: boolean; mediaId: string | null; mediaPermalink?: string | null; buttons: DmButton[] };
-  onSubmit: (data: { intentMode: string | null; primaryTerm: string; variations: string[]; dmMessage: string; replyText: string | null; isActive: boolean; fuzzyEnabled: boolean; mediaId: string | null; buttons: DmButton[]; accountId?: string; wasWaiting?: boolean }) => Promise<void>;
+  initial?: { id?: string; intentMode: IntentMode | null; primaryTerm: string; variations: string[]; dmMessage: string; replyText: string | null; isActive: boolean; fuzzyEnabled: boolean; mediaId: string | null; mediaPermalink?: string | null; buttons: DmButton[] } & Steps;
+  onSubmit: (data: { intentMode: string | null; primaryTerm: string; variations: string[]; dmMessage: string; replyText: string | null; isActive: boolean; fuzzyEnabled: boolean; mediaId: string | null; buttons: DmButton[]; accountId?: string; wasWaiting?: boolean } & Steps) => Promise<void>;
   onResolveMedia: (accountId: string, url: string) => Promise<{ id: string; permalink: string; caption: string | null } | null>;
 }
 
@@ -36,6 +37,8 @@ export function KeywordForm({ canWait, accounts, accountId: initialAccount, init
   const [dm, setDm] = useState(initial?.dmMessage ?? '');
   const [buttons, setButtons] = useState<DmButton[]>(initial?.buttons ?? []);
   const tooLong = !dmFits(dm.trim(), buttons.length > 0);
+  const [steps, setSteps] = useState<Steps>({ opening: initial?.opening ?? null, follow: initial?.follow ?? null, second: initial?.second ?? null });
+  const blocked = tooLong || !stepsFit(steps);
   const [reply, setReply] = useState(initial?.replyText ?? '');
   const [fuzzy, setFuzzy] = useState(initial?.fuzzyEnabled ?? true);
   const [active, setActive] = useState(initial?.isActive ?? true);
@@ -69,7 +72,7 @@ export function KeywordForm({ canWait, accounts, accountId: initialAccount, init
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!accountId || tooLong) return;
+    if (!accountId || blocked) return;
     if (scope === 'post' && !media) {
       setMediaError('Escolha a publicação antes de salvar.');
       return;
@@ -82,6 +85,7 @@ export function KeywordForm({ canWait, accounts, accountId: initialAccount, init
       isActive: active, fuzzyEnabled: fuzzy, intentMode: intentMode === 'inherit' ? null : intentMode,
       mediaId: scope === 'post' ? media!.id : scope === 'next' ? NEXT_POST : null,
       buttons: buttons.map(({ id, title, url }) => ({ id, title, url })),
+      ...steps,
       ...(accounts ? { accountId } : { wasWaiting: initial?.mediaId === NEXT_POST })
     });
     router.push('/keywords');
@@ -152,6 +156,7 @@ export function KeywordForm({ canWait, accounts, accountId: initialAccount, init
           </p>}
         </div>
         <ButtonFields value={buttons} onChange={setButtons} />
+        <StepFields value={steps} onChange={setSteps} />
         <div className="space-y-1.5">
           <Label htmlFor="kw-reply">Resposta pública (opcional)</Label>
           <Textarea id="kw-reply" maxLength={2000} value={reply} onChange={e=>setReply(e.target.value)} rows={2} placeholder="Texto do comentário" />
@@ -162,7 +167,7 @@ export function KeywordForm({ canWait, accounts, accountId: initialAccount, init
           <Label className="font-normal"><Checkbox checked={active} onCheckedChange={v=>setActive(v === true)} /> Ativo</Label>
         </div>
         <div className="flex gap-3 pt-2">
-          <Button type="submit" disabled={saving || resolving || !accountId || tooLong}>{saving ? 'Salvando...' : 'Salvar'}</Button>
+          <Button type="submit" disabled={saving || resolving || !accountId || blocked}>{saving ? 'Salvando...' : 'Salvar'}</Button>
           <Button type="button" variant="ghost" className="text-muted-foreground" onClick={()=>router.push('/keywords')}>Cancelar</Button>
         </div>
       </form>

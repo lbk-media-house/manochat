@@ -15,9 +15,9 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
   if (!rule) notFound();
   const range = resultRange((await searchParams).range);
   const results = await ruleResults(rule.id, range.hours / 24);
-  const { held, repeated, failed, matched, sent } = results.total;
-  const waiting = matched - sent - held - repeated - failed;
-  const pending = [[held, 'aguardando revisão'], [repeated, 'de quem já tinha recebido'], [failed, 'com falha no envio'], [waiting, 'na fila ou descartados']].filter(([count]) => count);
+  const { waiting, held, repeated, failed, matched, sent } = results.total;
+  const rest = matched - sent - waiting - held - repeated - failed;
+  const pending = [[waiting, 'sem toque no botão'], [held, 'aguardando revisão'], [repeated, 'de quem já tinha recebido'], [failed, 'com falha no envio'], [rest, 'na fila ou descartados']].filter(([count]) => count);
   const base = `/keywords/${rule.id}/results`;
 
   return (

@@ -40,7 +40,7 @@ Escreva `{username}` na mensagem ou no comentário público para incluir o nome 
 
 ## Visão geral e diagnóstico
 
-A **Visão geral** acompanha o caminho das mensagens nas últimas 24 horas ou em 7, 30 e 90 dias: quantas chegaram, quantas tinham uma palavra sua, quantas receberam resposta e quantas tiveram clique. O clique considera só as respostas com botões. **Retidos** mostra o que ainda aguarda revisão e quantos pedidos você liberou.
+A **Visão geral** acompanha o caminho das mensagens nas últimas 24 horas ou em 7, 30 e 90 dias: quantas chegaram, quantas tinham uma palavra sua, quantas receberam resposta e quantas tiveram clique. O clique considera só as respostas com botões. Quem recebeu um convite entra em respostas depois do toque. **Retidos** mostra o que ainda aguarda revisão e quantos pedidos você liberou.
 
 Ao lado do título, um aviso informa se está **Tudo funcionando** ou se algo **Precisa de atenção**. Ele abre o **Diagnóstico**, que confere o processamento, a fila, os envios e o acesso de cada conta, com a causa e a data. A mesma página lista as falhas de envio dos últimos 7 dias.
 
@@ -60,6 +60,20 @@ Os números vêm dos eventos guardados. Se a instalação [apaga eventos antigos
 **Criar link público** gera um endereço para mostrar os resultados a quem não entra no painel, como um cliente. A página traz a palavra da regra, o nome da conta, os números, as publicações e os botões com o domínio de destino, inclusive os já retirados. A legenda de uma publicação apagada no Instagram pode continuar visível. Mensagens recebidas, nomes de quem escreveu e o texto da resposta ficam de fora. Os números podem levar um minuto para atualizar.
 
 Qualquer pessoa com o endereço consegue abrir. **Desativar link** fecha a página na hora, e um novo link recebe outro endereço.
+
+## Antes e depois da mensagem
+
+Cada regra aceita três etapas opcionais. Todas começam desligadas.
+
+* **Pedir um toque antes de enviar.** Quem comenta recebe um convite com botão, e a mensagem chega depois do toque. Vale para comentários.
+* **Pedir para seguir a conta.** Quem ainda não segue recebe o pedido com um botão. Quem já segue recebe a mensagem direto. Quando o Instagram não informa se a pessoa segue, o que é comum antes da primeira conversa, ela recebe o pedido e o toque libera a mensagem. O pedido incentiva, mas não garante que a pessoa siga.
+* **Enviar uma segunda mensagem.** Vai uma única vez, depois da espera escolhida, de até 1.380 minutos (23 horas). Só alcança quem tocou em um botão ou escreveu para a conta, porque a Meta recusa uma segunda mensagem a quem apenas comentou. Se a regra for desativada durante a espera, nada é enviado.
+
+Responder só com o texto do botão ou só com um termo da regra vale como toque. Com algo a mais na mensagem, ela passa pelo filtro de intenção e pelas expressões que exigem revisão. Em **Eventos**, quem recebeu o botão aparece como **Aguardando toque**. Na demonstração, use **Simular toque** para continuar. Na homologação, as etapas ficam de fora e só a mensagem principal é enviada.
+
+Contas conectadas antes destas etapas precisam [assinar os toques](operacao.md#atualizar-para-as-etapas-da-mensagem). Até lá, só quem escreve consegue continuar.
+
+As [políticas da Meta](https://developers.facebook.com/devpolicy/) proíbem programas de compra, venda ou troca de seguidores. Avalie a sua campanha antes de condicionar uma entrega a seguir a conta.
 
 ## Com uma conta conectada
 

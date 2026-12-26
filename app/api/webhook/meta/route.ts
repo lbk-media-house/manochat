@@ -5,6 +5,7 @@ import { logger } from '@/lib/logger';
 import { verifySignature } from '@/lib/meta/signature';
 import { inviteFormat, inviteHash, matchingInstallation, validVisitor } from '@/lib/test-visitors';
 import { parseEvents, type ParsedEvent } from '@/lib/meta/parser';
+import { registerTap } from '@/lib/steps';
 import { getBoss, QUEUE_PROCESS_EVENT } from '@/lib/queue/boss';
 
 export async function GET(req: NextRequest) {
@@ -71,9 +72,14 @@ export async function POST(req: NextRequest) {
       const rows = await (process.env.MANOCHAT_MODE === 'test' ? query.for('update') : query);
       const active = new Map(rows.filter(matchingInstallation).map(a => [a.igUserId, a]));
       const values = [];
+      const jobs: string[] = [];
       for (const p of parsed) {
         const acc = active.get(p.accountIgUserId);
         if (!acc || !p.metaEventId || !p.fromIgUserId) continue;
+        if (p.eventType === 'tap') {
+          if (await registerTap(tx, { id: p.metaEventId, accountId: acc.id, fromIgUserId: p.fromIgUserId, step: p.step! })) jobs.push(p.metaEventId);
+          continue;
+        }
         const status = incomingStatus(acc, p, receivedAt);
         if (!status) continue;
         if (status === 'test_identified') {
@@ -89,7 +95,6 @@ export async function POST(req: NextRequest) {
           rawPayload: (p.rawPayload as { value?: {parent_id?: string} })?.value?.parent_id ? { value: { parent_id: true } } : {}
         });
       }
-      const jobs: string[] = [];
       for (let i = 0; i < values.length; i += 500) {
         const inserted = await tx.insert(eventsTable).values(values.slice(i, i + 500))
           .onConflictDoNothing({ target: [eventsTable.accountId, eventsTable.metaEventId] })

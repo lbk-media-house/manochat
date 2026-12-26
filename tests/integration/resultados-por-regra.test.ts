@@ -68,7 +68,7 @@ const tokenOf = async (id: string) => {
 
 it('conta pedidos, envios e cliques da regra no período', async () => {
   const month = await ruleResults(ids.um, 30);
-  expect(month.total).toEqual({ matched: 6, sent: 3, linked: 2, clicked: 1, held: 1, repeated: 1, failed: 1 });
+  expect(month.total).toEqual({ matched: 6, sent: 3, linked: 2, clicked: 1, waiting: 0, held: 1, repeated: 1, failed: 1 });
   expect(month.days).toHaveLength(30);
   expect(month.days.filter(day => day.matched).map(day => [day.matched, day.sent, day.clicked])).toEqual([[1, 1, 0], [5, 2, 1]]);
   expect(month.origins.map(origin => [origin.type, origin.caption, origin.matched, origin.sent, origin.clicked]))

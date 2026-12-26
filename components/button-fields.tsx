@@ -8,7 +8,7 @@ export type DmButton = { id?: string; title: string; url: string; people?: numbe
 export function ButtonFields({ value, onChange }: { value: DmButton[]; onChange: (value: DmButton[]) => void }) {
   const change = (at: number, part: Partial<DmButton>) => onChange(value.map((button, i) => i === at ? { ...button, ...part } : button));
   return (
-    <fieldset className="space-y-3">
+    <fieldset className="min-w-0 space-y-3">
       <legend className="text-sm font-medium">Botões com link (opcional)</legend>
       <p className="text-sm text-pretty text-muted-foreground">Aparecem abaixo da mensagem. O painel conta quantas pessoas clicaram.</p>
       {value.map((button, i) => (

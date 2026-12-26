@@ -1,15 +1,21 @@
 import { z } from 'zod';
+import type { Step } from '@/lib/db';
 import { logger } from '@/lib/logger';
+
+const TAP = /^manochat:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}):(opening|follow)$/;
+export const tapPayload = (eventId: string, step: Step) => `manochat:${eventId}:${step}`;
 
 export interface ParsedEvent {
   accountIgUserId: string;
-  eventType: 'comment' | 'dm' | 'mention' | 'story_reply';
+  /** 'tap' é o toque em um botão nosso. Nele, `metaEventId` é o ID do evento que enviou o botão, na etapa `step`. */
+  eventType: 'comment' | 'dm' | 'mention' | 'story_reply' | 'tap';
   metaEventId: string | null;
   metaObjectId: string | null;
   fromIgUserId: string;
   fromUsername: string | null;
   rawText: string | null;
   rawPayload: unknown;
+  step?: Step;
   isEcho?: boolean;
   notificationTime?: number;
 }
@@ -45,6 +51,7 @@ const messagingItemSchema = z.object({
   sender: z.object({ id: z.string() }).passthrough(),
   recipient: z.object({ id: z.string() }).passthrough().optional(),
   timestamp: z.number().optional(),
+  postback: z.object({ payload: z.string().optional() }).passthrough().optional(),
   message: z.object({
     mid: z.string().optional(),
     text: z.string().optional(),
@@ -128,6 +135,11 @@ export function parseEvents(payload: unknown): ParsedEvent[] {
     }
     if (entry.messaging) {
       for (const m of entry.messaging) {
+        if (m.postback) {
+          const [, eventId, step] = TAP.exec(m.postback.payload ?? '') ?? [];
+          if (eventId) out.push({ accountIgUserId, eventType: 'tap', step: step as Step, metaEventId: eventId, metaObjectId: null, fromIgUserId: m.sender.id, fromUsername: null, rawText: null, rawPayload: null });
+          continue;
+        }
         const att = m.message?.attachments?.[0];
         let eventType: ParsedEvent['eventType'] = 'dm';
         if (att?.type === 'story_mention') eventType = 'mention';

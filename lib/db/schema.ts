@@ -55,6 +55,13 @@ export const keywords = pgTable('keywords', {
   mediaId: text('media_id'),
   dmMessage: text('dm_message').notNull(),
   replyText: text('reply_text'),
+  // Etapas opcionais em torno da mensagem principal. null mantém a etapa desligada.
+  openingMessage: text('opening_message'),
+  openingButton: text('opening_button'),
+  followMessage: text('follow_message'),
+  followButton: text('follow_button'),
+  secondMessage: text('second_message'),
+  secondDelayMin: integer('second_delay_min').notNull().default(0),
   isActive: boolean('is_active').notNull().default(true),
   intentMode: intentMode('intent_mode'),
   fuzzyEnabled: boolean('fuzzy_enabled').notNull().default(true),
@@ -134,6 +141,9 @@ export const accountDays = pgTable('account_days', {
   pk: primaryKey({ name: 'account_days_account_id_day_pk', columns: [t.accountId, t.day] })
 }));
 
+export const steps = ['opening', 'follow'] as const;
+export type Step = (typeof steps)[number];
+
 export const events = pgTable('events', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
   accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
@@ -153,6 +163,12 @@ export const events = pgTable('events', {
   decisionReason: text('decision_reason'),
   decisionSignals: jsonb('decision_signals'),
   forceRequested: boolean('force_requested'),
+  // Última etapa enviada com botão. O toque devolve o evento à fila.
+  step: text('step', { enum: steps }),
+  tappedAt: timestamp('tapped_at', { withTimezone: true }),
+  secondSentAt: timestamp('second_sent_at', { withTimezone: true }),
+  // Mensagens automáticas além da principal. Separa a automação de uma conversa humana.
+  stepMessageIds: text('step_message_ids').array(),
   rawPayload: jsonb('raw_payload').notNull(),
   receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
   processedAt: timestamp('processed_at', { withTimezone: true })
@@ -162,6 +178,8 @@ export const events = pgTable('events', {
   status: index('events_status').on(t.status),
   keyword: index('events_keyword').on(t.matchedKeywordId).where(sql`matched_keyword_id IS NOT NULL`),
   dmMessageId: index('events_dm_message_id').on(t.metaDmMessageId).where(sql`meta_dm_message_id IS NOT NULL`),
+  stepMessages: index('events_step_messages').using('gin', t.stepMessageIds).where(sql`step_message_ids IS NOT NULL`),
+  openStep: index('events_open_step').on(t.accountId, t.fromIgUserId).where(sql`step IS NOT NULL AND dm_sent_at IS NULL`),
   echoLookup: index('events_echo_lookup').on(t.accountId, t.metaObjectId, t.eventType, t.status, t.receivedAt.desc())
 }));
 

@@ -14,14 +14,16 @@ export interface Counts {
   /** Enviadas com botões. Só nelas dá para saber se houve clique. */
   linked: number;
   clicked: number;
+  /** Receberam uma etapa com botão e ainda não tocaram. */
+  waiting: number;
   held: number;
   repeated: number;
   failed: number;
 }
 type Row = Counts & { today: string; day: string | null; type: string | null; media: string | null; by_day: number; by_origin: number };
 
-const none: Counts = { matched: 0, sent: 0, linked: 0, clicked: 0, held: 0, repeated: 0, failed: 0 };
-const counts = ({ matched, sent, linked, clicked, held, repeated, failed }: Row): Counts => ({ matched, sent, linked, clicked, held, repeated, failed });
+const none: Counts = { matched: 0, sent: 0, linked: 0, clicked: 0, waiting: 0, held: 0, repeated: 0, failed: 0 };
+const counts = ({ matched, sent, linked, clicked, waiting, held, repeated, failed }: Row): Counts => ({ matched, sent, linked, clicked, waiting, held, repeated, failed });
 
 /** Resultados de uma regra nos últimos dias, contando hoje. O clique pertence ao dia em que o pedido chegou. */
 export async function ruleResults(keywordId: string, days: number) {
@@ -41,6 +43,7 @@ export async function ruleResults(keywordId: string, days: number) {
         (count(*) filter (where status = 'matched_sent'))::int as sent,
         (count(*) filter (where clicked is not null))::int as linked,
         (count(*) filter (where clicked))::int as clicked,
+        (count(*) filter (where status = 'awaiting_tap'))::int as waiting,
         (count(*) filter (where status = 'held'))::int as held,
         (count(*) filter (where status = 'deduped'))::int as repeated,
         (count(*) filter (where status in ('matched_failed', 'rate_limited')))::int as failed
@@ -80,7 +83,7 @@ export type Results = Awaited<ReturnType<typeof ruleResults>>;
 export async function funnel(since: Date, accountId?: string) {
   const [row] = await db.execute(sql`
     select count(*)::int as received,
-      (count(*) filter (where matched_keyword_id is not null or status in ('matched_sent', 'matched_failed', 'held', 'deduped', 'rate_limited')))::int as matched,
+      (count(*) filter (where matched_keyword_id is not null or status in ('matched_sent', 'matched_failed', 'held', 'deduped', 'rate_limited', 'awaiting_tap')))::int as matched,
       (count(*) filter (where status = 'matched_sent'))::int as sent,
       (count(*) filter (where l.clicked is not null))::int as linked,
       (count(*) filter (where l.clicked))::int as clicked,

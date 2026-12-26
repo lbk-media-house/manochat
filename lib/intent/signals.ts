@@ -7,7 +7,13 @@ export async function hasReceivedLink(accountId: string, fromIgUserId: string, k
   const [row] = await db.select({ id: dedupSends.id }).from(dedupSends).where(and(
     eq(dedupSends.accountId, accountId),
     eq(dedupSends.fromIgUserId, fromIgUserId),
-    eq(dedupSends.keywordId, keywordId)
+    eq(dedupSends.keywordId, keywordId),
+    // Um convite ou pedido para seguir também fica registrado, mas a mensagem ainda não chegou.
+    sql`not exists (
+      select 1 from events asked
+      where asked.account_id = ${dedupSends.accountId} and asked.from_ig_user_id = ${dedupSends.fromIgUserId} and asked.step is not null and asked.dm_sent_at is null
+        and asked.matched_keyword_id = ${dedupSends.keywordId} and coalesce(asked.meta_object_id, '') = ${dedupSends.metaObjectId}
+    )`
   )).limit(1);
   return Boolean(row);
 }
@@ -23,7 +29,7 @@ export async function hasActiveHumanThread(accountId: string, fromIgUserId: stri
     lt(eventsTable.receivedAt, now),
     sql`not exists (
       select 1 from events auto
-      where auto.meta_dm_message_id = ${eventsTable.metaEventId}
+      where auto.meta_dm_message_id = ${eventsTable.metaEventId} or auto.step_message_ids @> array[${eventsTable.metaEventId}]
     )`
   )).limit(1);
   return Boolean(row);
