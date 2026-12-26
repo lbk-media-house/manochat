@@ -38,6 +38,21 @@ Se a Meta recusar os botões em um envio, o ManoChat manda a mesma mensagem em t
 
 Escreva `{username}` na mensagem ou no comentário público para incluir o nome de usuário de quem vai receber. Se a Meta não informar o nome, o ManoChat retira o marcador e a pontuação que o acompanha.
 
+## Importar regras de uma planilha
+
+Em **Palavras-chave > Importar planilha**, envie um arquivo CSV ou cole as células, com os títulos das colunas na primeira linha. A tela oferece um modelo para baixar.
+
+| Coluna | Conteúdo |
+| --- | --- |
+| `palavra` | Obrigatória. Palavra principal da regra |
+| `mensagem` | Obrigatória. Texto da DM, que aceita `{username}` |
+| `variações` | Outras formas do pedido, separadas por vírgula |
+| `resposta` | Comentário público |
+| `publicação` | Link de um post da conta. Vazio, a regra vale em todos |
+| `botão 1` e `link 1` | Texto e endereço de cada botão, até o `3` |
+
+O arquivo pode usar ponto e vírgula, vírgula ou tabulação. A importação cria até 200 regras de uma vez, todas pausadas e com a escolha **Padrão da conta**. Se uma linha tiver problema ou repetir uma regra que já existe, nenhuma é criada, e a tela mostra o que corrigir em cada linha. O convite, o pedido para seguir e a segunda mensagem se configuram depois, em cada regra.
+
 ## Visão geral e diagnóstico
 
 A **Visão geral** acompanha o caminho das mensagens nas últimas 24 horas ou em 7, 30 e 90 dias: quantas chegaram, quantas tinham uma palavra sua, quantas receberam resposta e quantas tiveram clique. O clique considera só as respostas com botões. Quem recebeu um convite entra em respostas depois do toque. **Retidos** mostra o que ainda aguarda revisão e quantos pedidos você liberou.

@@ -1,5 +1,5 @@
 'use server';
-import { db, keywords } from '@/lib/db';
+import { accounts, db, keywords } from '@/lib/db';
 import { button, dmMessage, messageFits, replyText, steps, term } from '@/lib/api/keyword-input';
 import { MAX_BUTTONS } from '@/lib/dm-text';
 import { saveButtons } from '@/lib/links';
@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { eq, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { belongsToOther, findMediaByUrl } from '@/lib/ig/find-media';
+import { MAX_FILE, readRules, type Problem } from '@/lib/rules-csv';
 import { requireUser } from '@/lib/session';
 
 const rule = z.object({
@@ -66,6 +67,37 @@ export async function createKeyword(data: unknown) {
     await saveButtons(tx, values.accountId, id, buttons);
   });
   revalidatePath('/keywords');
+}
+
+const importFields = z.object({ accountId: z.uuid(), rules: z.string().max(MAX_FILE) });
+class ImportRefused extends Error {}
+
+/** Cria todas as regras, pausadas, ou nenhuma. */
+export async function importRules(form: FormData): Promise<{ created: number; problems: Problem[] }> {
+  await requireUser();
+  const { accountId, rules: source } = importFields.parse({ accountId: form.get('accountId'), rules: form.get('rules') });
+  if (!await db.$count(accounts, eq(accounts.id, accountId))) throw new Error('Conta não encontrada.');
+  const { rules, problems } = readRules(source);
+  const ready: { row: number; buttons: z.infer<typeof button>[]; values: typeof keywords.$inferInsert }[] = [];
+  for (const { row, rule: { postUrl, buttons = [], primaryTerm, variations, dmMessage, replyText, isActive, fuzzyEnabled } } of rules) {
+    const media = postUrl ? await findMediaByUrl(accountId, postUrl) : null;
+    if (postUrl && !media) problems.push({ row, text: 'não achei essa publicação na conta. Confira o link ou aguarde a sincronização' });
+    ready.push({ row, buttons, values: { accountId, primaryTerm, variations, dmMessage, replyText, isActive, fuzzyEnabled, mediaId: media?.id ?? null } });
+  }
+  // Duas importações das mesmas palavras em ordens diferentes travariam uma à outra no banco.
+  const order = ({ values }: (typeof ready)[number]) => values.primaryTerm + '\n' + (values.mediaId ?? '');
+  ready.sort((a, b) => order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : a.row - b.row);
+  if (!problems.length) await db.transaction(async tx => {
+    for (const { row, buttons, values } of ready) {
+      const [created] = await tx.insert(keywords).values(values).onConflictDoNothing().returning({ id: keywords.id });
+      if (created) await saveButtons(tx, accountId, created.id, buttons);
+      else problems.push({ row, text: `já existe uma regra para "${values.primaryTerm}" ${values.mediaId ? 'nessa publicação' : 'em todos os posts'}` });
+    }
+    if (problems.length) throw new ImportRefused();
+  }).catch(error => { if (!(error instanceof ImportRefused)) throw error; });
+  if (problems.length) return { created: 0, problems: problems.sort((a, b) => a.row - b.row) };
+  revalidatePath('/keywords');
+  return { created: ready.length, problems };
 }
 
 export async function updateKeyword(id: string, data: unknown) {
