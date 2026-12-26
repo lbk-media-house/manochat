@@ -28,7 +28,7 @@ export async function prune(policy: ReturnType<typeof readRetention>) {
     if (policy.events) {
       await tx.execute(sql`
         delete from events
-        where status in ('matched_sent', 'matched_failed', 'rate_limited', 'no_match', 'self_ignored', 'moderated', 'deduped',
+        where status in ('matched_sent', 'matched_failed', 'rate_limited', 'no_match', 'self_ignored', 'moderated', 'deduped', 'awaiting_tap', 'step_answered',
           'test_received', 'test_identified', 'test_blocked')
           and greatest(received_at, processed_at) < ${cutoff(policy.events)}`);
     }

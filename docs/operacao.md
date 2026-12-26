@@ -35,7 +35,7 @@ Cada prazo é independente. No arquivo do ambiente, deixe a variável vazia ou a
 
 | Variável | O que pode ser apagado |
 | --- | --- |
-| `MANOCHAT_RETENTION_EVENTS_DAYS` | Eventos encerrados, contando da data mais recente entre recebimento e processamento. Pedidos pendentes, retidos para revisão ou em estado desconhecido ficam protegidos. Os links enviados continuam abrindo e a contagem de cliques permanece. |
+| `MANOCHAT_RETENTION_EVENTS_DAYS` | Eventos encerrados e convites sem toque, contando da data mais recente entre recebimento e processamento. Pedidos pendentes, retidos para revisão ou em estado desconhecido ficam protegidos. O botão de um convite apagado deixa de funcionar. Os links enviados continuam abrindo e a contagem de cliques permanece. |
 | `MANOCHAT_RETENTION_MODERATION_DAYS` | Decisões de moderação, contando da última ação de criação, ocultação ou reversão. Você perde o registro para desfazer a ação pelo painel. |
 | `MANOCHAT_RETENTION_DEDUP_DAYS` | Registros de envio, contando da data do envio. A mesma pessoa poderá receber outra vez o material. |
 | `MANOCHAT_RETENTION_AUTH_DAYS` | Tentativas de acesso, contando da data de cada tentativa. |
@@ -82,6 +82,10 @@ Se uma integração usa `POST /api/keywords`, acrescente o campo [`account`](int
 ## Atualizar para as métricas
 
 A migração `0013_instagram_metrics` acrescenta campos opcionais nas publicações e na conta e cria a tabela `account_days`. Os dados existentes são preservados. Para ver visualizações, alcance, salvos e compartilhamentos, inclua a [permissão de métricas](meta.md#2-crie-o-app) no app e troque o token de cada conta. O worker passa a fazer uma ou duas consultas por publicação lida, além das consultas da conta.
+
+## Atualizar para as etapas da mensagem
+
+A migração `0016_rule_steps` acrescenta campos opcionais nas regras e nos eventos. As etapas começam desligadas, e as regras existentes respondem como antes. Para receber os toques nos botões, uma conta já conectada precisa de duas ações. No app da Meta, ative o campo **messaging_postbacks** como descreve o [guia da Meta](meta.md#5-habilite-os-eventos-nas-duas-pontas). Depois, use **Refazer inscrição de eventos** em **Configurações** para cada conta, ou `bash manage.sh subscribe` para todas. Uma versão anterior não reconhece quem aguarda um toque. Para voltar, restaure juntos o commit e o banco.
 
 ## Backup, atualização e recuperação
 

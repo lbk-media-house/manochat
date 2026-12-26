@@ -1,6 +1,6 @@
 'use server';
 import { db, keywords } from '@/lib/db';
-import { button, dmMessage, messageFits, replyText, term } from '@/lib/api/keyword-input';
+import { button, dmMessage, messageFits, replyText, steps, term } from '@/lib/api/keyword-input';
 import { MAX_BUTTONS } from '@/lib/dm-text';
 import { saveButtons } from '@/lib/links';
 import { NEXT_POST } from '@/lib/next-post';
@@ -21,8 +21,15 @@ const rule = z.object({
   replyText,
   isActive: z.boolean(),
   fuzzyEnabled: z.boolean(),
-  mediaId: z.string().max(128).nullable()
+  mediaId: z.string().max(128).nullable(),
+  ...steps
 }).strict();
+const columns = <T extends Pick<z.infer<typeof rule>, 'opening' | 'follow' | 'second'>>({ opening, follow, second, ...values }: T) => ({
+  ...values,
+  openingMessage: opening?.message ?? null, openingButton: opening?.button ?? null,
+  followMessage: follow?.message ?? null, followButton: follow?.button ?? null,
+  secondMessage: second?.message ?? null, secondDelayMin: second?.delayMin ?? 0
+});
 const newRule = rule.extend({ accountId: z.string().uuid() }).superRefine(messageFits);
 // Entre a abertura do formulário e o salvamento, o worker pode ter prendido a regra a uma publicação.
 const savedRule = rule.extend({ wasWaiting: z.boolean().default(false) }).superRefine(messageFits);
@@ -61,7 +68,7 @@ export async function createKeyword(data: unknown) {
   const { buttons, ...values } = newRule.parse(data);
   if (await belongsToOther(values.accountId, values.mediaId)) throw new Error('A publicação é de outra conta.');
   await db.transaction(async tx => {
-    const [{ id }] = await tx.insert(keywords).values(values).returning({ id: keywords.id });
+    const [{ id }] = await tx.insert(keywords).values(columns(values)).returning({ id: keywords.id });
     await saveButtons(tx, values.accountId, id, buttons);
   });
   revalidatePath('/keywords');
@@ -75,7 +82,7 @@ export async function updateKeyword(id: string, data: unknown) {
   await db.transaction(async tx => {
     const [saved] = await tx.select({ mediaId: keywords.mediaId }).from(keywords).where(eq(keywords.id, id)).for('update');
     if (wasWaiting && values.mediaId === NEXT_POST) values.mediaId = saved?.mediaId ?? NEXT_POST;
-    await tx.update(keywords).set({ ...values, updatedAt: new Date() }).where(eq(keywords.id, id));
+    await tx.update(keywords).set({ ...columns(values), updatedAt: new Date() }).where(eq(keywords.id, id));
     await saveButtons(tx, current.accountId, id, buttons);
   });
   revalidatePath('/keywords');

@@ -46,7 +46,7 @@ it('confere o formato envelopado e assina os dois campos na conta correta', asyn
   await subscribeAccount(result.user_id,'synthetic');
   const [url,init]=request.mock.calls[1];
   expect(url.origin+url.pathname).toBe('https://graph.instagram.com/v27.0/100/subscribed_apps');
-  expect(url.searchParams.get('subscribed_fields')).toBe('comments,messages');
+  expect(url.searchParams.get('subscribed_fields')).toBe('comments,messages,messaging_postbacks');
   expect(init.method).toBe('POST');
   expect(init.redirect).toBe('error');
 });
@@ -65,7 +65,7 @@ it('assina só mensagens em teste por padrão e exige escolha explícita para co
   await subscribeAccount('101', 'synthetic');
   await subscribeAccount('101', 'synthetic', true);
   expect(vi.mocked(fetch).mock.calls.map(([url]) => new URL(url.toString()).searchParams.get('subscribed_fields')))
-    .toEqual(['messages', 'comments,messages']);
+    .toEqual(['messages', 'comments,messages,messaging_postbacks']);
 });
 
 it('bloqueia ações públicas e renovação na homologação, mesmo com renovação automática configurada', async () => {

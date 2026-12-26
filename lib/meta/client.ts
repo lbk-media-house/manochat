@@ -30,15 +30,16 @@ async function callGraph(target: string | { senderId: string }, init: RequestIni
   return json;
 }
 
-type Button = { title: string; url: string };
+type Button = { title: string; url: string } | { title: string; payload: string };
 
 async function sendMessage(recipient: { id: string } | { comment_id: string }, text: string, accessToken: string, senderId: string, buttons: Button[] = []) {
   const send = (message: object) => callGraph({ senderId }, { method: 'POST', body: JSON.stringify({ recipient, message }) }, accessToken);
-  const template = { attachment: { type: 'template', payload: { template_type: 'button', text, buttons: buttons.map(({ title, url }) => ({ type: 'web_url', title, url })) } } };
+  const template = { attachment: { type: 'template', payload: { template_type: 'button', text, buttons: buttons.map(button => ({ type: 'url' in button ? 'web_url' : 'postback', ...button })) } } };
   const json = await (buttons.length ? send(template) : send({ text })).catch(error => {
     // Só uma recusa do modelo garante que nada chegou. Repetir após outro erro pode duplicar a mensagem.
-    if (!buttons.length || !(error instanceof MetaError) || !error.buttonsRefused) throw error;
-    return send({ text: text + '\n\n' + buttons.map(({ title, url }) => title + ': ' + url).join('\n') });
+    const lines = buttons.flatMap(button => 'url' in button ? button.title + ': ' + button.url : []);
+    if (!lines.length || !(error instanceof MetaError) || !error.buttonsRefused) throw error;
+    return send({ text: text + '\n\n' + lines.join('\n') });
   });
   const messageId = json.message_id ?? json.id;
   if (typeof messageId !== 'string' || !messageId.trim()) throw new Error('A Meta não confirmou o envio da mensagem.');
@@ -57,6 +58,12 @@ export function sendDmToUser(igUserId: string, text: string, accessToken: string
 export async function findUsername(igUserId: string, accessToken: string): Promise<string | null> {
   const profile = await callGraph(`/${igUserId}?fields=username`, {}, accessToken).catch(() => null);
   return typeof profile?.username === 'string' ? profile.username : null;
+}
+
+/** null quando a Meta não informa, o que inclui quem ainda não interagiu com a conta. */
+export async function followsAccount(igUserId: string, accessToken: string): Promise<boolean | null> {
+  const profile = await callGraph(`/${igUserId}?fields=is_user_follow_business`, {}, accessToken).catch(() => null);
+  return typeof profile?.is_user_follow_business === 'boolean' ? profile.is_user_follow_business : null;
 }
 
 export async function postCommentOnMedia(mediaId: string, message: string, accessToken: string): Promise<{ commentId: string }> {

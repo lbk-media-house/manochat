@@ -1,8 +1,9 @@
 import 'dotenv/config';
-import { getBoss, QUEUE_PROCESS_EVENT, QUEUE_SYNC_MEDIA } from '@/lib/queue/boss';
+import { getBoss, QUEUE_PROCESS_EVENT, QUEUE_SECOND_MESSAGE, QUEUE_SYNC_MEDIA } from '@/lib/queue/boss';
 import { db, events } from '@/lib/db';
 import { eq, lt, and, sql } from 'drizzle-orm';
 import { processEvent } from './handlers/process-event';
+import { sendSecondMessage } from './handlers/second-message';
 import { LoginConfigError } from '@/lib/ig/login';
 import { tokenRefreshEnabled, RefreshConfigError } from '@/lib/ig/connection';
 import { renewTokenIfDue, syncMedia, validateAccounts } from '@/lib/ig/maintenance';
@@ -59,6 +60,9 @@ async function main() {
       logger.info({ eventId, jobId: job.id }, 'processing event');
       await processEvent(eventId);
     }
+  });
+  await boss.work(QUEUE_SECOND_MESSAGE, { batchSize: 10 }, async jobs => {
+    for (const job of jobs) await sendSecondMessage((job.data as { eventId: string }).eventId);
   });
   if (process.env.MANOCHAT_MODE === 'live') {
     await boss.work(QUEUE_SYNC_MEDIA, async jobs => {

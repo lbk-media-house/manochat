@@ -11,7 +11,7 @@ export async function readHealth() {
   const beats = await db.execute(sql`select at from ops_heartbeat where name = 'worker'`).catch(() => []) as unknown as { at: string }[];
   const at = beats.length ? new Date(beats[0].at) : null;
   const [work] = await db.execute(sql`select
-    (select count(*)::int from events where status = 'pending' and received_at < now() - interval '15 minutes') as stuck,
+    (select count(*)::int from events where status = 'pending' and greatest(received_at, tapped_at) < now() - interval '15 minutes') as stuck,
     (select count(*)::int from events e join accounts a on a.id = e.account_id and a.is_active
       where e.status = 'matched_failed' and e.processed_at > now() - interval '1 hour') as failures`) as unknown as { stuck: number; failures: number }[];
   const demo = process.env.MANOCHAT_MODE === 'demo';

@@ -1,11 +1,24 @@
 import { z } from 'zod';
 import { dmFits, MAX_BUTTONS, MAX_TITLE, personalize } from '@/lib/dm-text';
+import { MAX_SECOND_DELAY } from '@/lib/step-limits';
 
 export const term = z.string().trim().min(1).max(200);
 export const dmMessage = z.string().trim().min(1).max(4000).refine(text => personalize(text, null).trim() !== '', { message: 'inclua um texto além do nome' });
 export function messageFits(rule: { dmMessage: string; buttons?: unknown[] }, ctx: z.RefinementCtx) {
   if (!dmFits(rule.dmMessage, Boolean(rule.buttons?.length))) ctx.addIssue({ code: 'custom', message: 'a mensagem passa do limite da Meta', path: ['dmMessage'] });
 }
+const ask = z.object({
+  message: dmMessage.refine(text => dmFits(text, true), { message: 'a mensagem passa do limite da Meta' }),
+  button: z.string().trim().min(1).max(MAX_TITLE)
+}).strict().nullable().default(null);
+export const steps = {
+  opening: ask,
+  follow: ask,
+  second: z.object({
+    message: dmMessage.refine(text => dmFits(text, false), { message: 'a mensagem passa do limite da Meta' }),
+    delayMin: z.number().int().min(0).max(MAX_SECOND_DELAY)
+  }).strict().nullable().default(null)
+};
 export const button = z.object({
   title: z.string().trim().min(1).max(MAX_TITLE),
   url: z.string().trim().max(2000).transform((value, ctx) => {

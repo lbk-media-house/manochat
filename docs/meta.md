@@ -69,8 +69,8 @@ Abra `https://chat.example.org/api/health` e confira `ok` igual a `true`. Entre 
 
 1. No app da Meta, abra **Configurar webhooks** na API do Instagram. No login unificado, é a etapa 3.
 2. Em **Callback URL**, use `https://chat.example.org/api/webhook/meta` com seu domínio. Em **Verify token**, informe o verificador escolhido na etapa 3. Salve. A Meta faz um GET e recebe o desafio de volta.
-3. Em **Gerenciar**, confira o objeto Instagram e os campos **comments** e **messages**. Desative os campos que não pretende usar. Se desativar **comments**, mantenha também `MANOCHAT_RECOVER_COMMENTS=off` no arquivo do ambiente, porque a busca de comentários não depende desse campo. A aplicação trata respostas e menções em stories quando chegam em mensagens.
-4. Com a conta correta confirmada, execute no servidor o comando abaixo. Ele altera a inscrição do app em todas as contas ativas do painel para os dois campos indicados. Use um app dedicado para preservar inscrições de outras integrações.
+3. Em **Gerenciar**, confira o objeto Instagram e os campos **comments**, **messages** e **messaging_postbacks**. O último avisa os toques nos botões das [etapas da mensagem](uso.md#antes-e-depois-da-mensagem). Desative os campos que não pretende usar. Se desativar **comments**, mantenha também `MANOCHAT_RECOVER_COMMENTS=off` no arquivo do ambiente, porque a busca de comentários não depende desse campo. A aplicação trata respostas e menções em stories quando chegam em mensagens.
+4. Com a conta correta confirmada, execute no servidor o comando abaixo. Ele altera a inscrição do app em todas as contas ativas do painel para os três campos indicados. Se a conta já estava conectada antes de um novo campo existir, execute o comando de novo. Use um app dedicado para preservar inscrições de outras integrações.
 
 ```bash
 bash manage.sh subscribe
@@ -114,7 +114,7 @@ O ambiente `live` atende várias contas com o mesmo app e o mesmo tipo de login.
 
 1. Repita a etapa 3 para a nova conta. No login unificado, atribua a conta ao usuário do sistema e gere um token que inclua todas as contas desejadas. No login direto, gere um token para cada conta.
 2. Abra **Configurações > Conectar contas**. Com o [login pelo painel](#9-ative-o-login-pelo-painel) ativo, use **Entrar com o Instagram** e siga para o passo 4. Sem ele, cole o token e clique em **Conferir contas**. Nada é salvo nessa consulta.
-3. Marque as contas e clique em **Conectar**. O ManoChat cifra o token, inscreve cada conta nos campos **comments** e **messages** e lê as publicações. Se a Meta não confirmar a inscrição, a conta continua cadastrada. Corrija as permissões, abra a conta em **Configurações** e use **Refazer inscrição de eventos**.
+3. Marque as contas e clique em **Conectar**. O ManoChat cifra o token, inscreve cada conta nos campos **comments**, **messages** e **messaging_postbacks** e lê as publicações. Se a Meta não confirmar a inscrição, a conta continua cadastrada. Corrija as permissões, abra a conta em **Configurações** e use **Refazer inscrição de eventos**.
 4. Crie as regras da nova conta. Ela começa sem palavras-chave e com as configurações iniciais. Repita o teste da etapa 6.
 
 Uma conta já cadastrada aparece na lista sem poder ser marcada. Para reconectá-la ou trocar o token, abra a conta em **Configurações**. Veja como [trabalhar com várias contas](uso.md#com-várias-contas).

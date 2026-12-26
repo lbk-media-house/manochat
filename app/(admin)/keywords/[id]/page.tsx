@@ -24,6 +24,9 @@ export default async function EditKeywordPage({ params: paramsPromise }: { param
     fuzzyEnabled: keywords.fuzzyEnabled,
     intentMode: keywords.intentMode,
     mediaId: keywords.mediaId,
+    openingMessage: keywords.openingMessage, openingButton: keywords.openingButton,
+    followMessage: keywords.followMessage, followButton: keywords.followButton,
+    secondMessage: keywords.secondMessage, secondDelayMin: keywords.secondDelayMin,
     mediaPermalink: igMedia.permalink,
   }).from(keywords)
     .leftJoin(igMedia, and(eq(igMedia.accountId, keywords.accountId), eq(keywords.mediaId, igMedia.id)))
@@ -31,6 +34,11 @@ export default async function EditKeywordPage({ params: paramsPromise }: { param
   if (!k) notFound();
   const [accounts, links, people] = await Promise.all([listAccounts(), activeButtons(db, k.id), buttonClicks(k.id)]);
   const buttons = links.map(({ id, title, url }) => ({ id, title, url, people: people.get(id) ?? 0 }));
+  const ask = (message: string | null, button: string | null) => message && button ? { message, button } : null;
+  const steps = {
+    opening: ask(k.openingMessage, k.openingButton), follow: ask(k.followMessage, k.followButton),
+    second: k.secondMessage ? { message: k.secondMessage, delayMin: k.secondDelayMin } : null
+  };
   const account = accounts.length > 1 && accounts.find(a => a.id === k.accountId);
   const update = updateKeyword.bind(null, k.id);
   return (
@@ -40,7 +48,7 @@ export default async function EditKeywordPage({ params: paramsPromise }: { param
         <Button nativeButton={false} variant="outline" size="sm" render={<Link href={`/keywords/${k.id}/results`} />}><ChartLine /> Ver resultados</Button>
       </div>
       {account && <p className="text-sm text-muted-foreground">Regra de @{account.igUsername}</p>}
-      <KeywordForm canWait={process.env.MANOCHAT_MODE === 'live'} accountId={k.accountId} initial={{ ...k, buttons }} onSubmit={update} onResolveMedia={resolveMedia} />
+      <KeywordForm canWait={process.env.MANOCHAT_MODE === 'live'} accountId={k.accountId} initial={{ ...k, buttons, ...steps }} onSubmit={update} onResolveMedia={resolveMedia} />
     </div>
   );
 }

@@ -76,7 +76,7 @@ export async function identify(token: string, expected?: string) {
 
 export async function subscribeAccount(id: string, token: string, comments = process.env.MANOCHAT_MODE !== 'test') {
   if (!/^\d+$/.test(id)) throw new Error('Conta inválida');
-  const fields = comments ? 'comments,messages' : 'messages';
+  const fields = comments ? 'comments,messages,messaging_postbacks' : 'messages';
   const result = await graphRequest(id + '/subscribed_apps?subscribed_fields=' + fields, token, 'POST');
   z.object({ success: z.literal(true) }).parse(result);
 }
