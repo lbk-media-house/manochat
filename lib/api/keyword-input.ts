@@ -3,7 +3,8 @@ import { dmFits, MAX_BUTTONS, MAX_TITLE, personalize } from '@/lib/dm-text';
 import { MAX_SECOND_DELAY } from '@/lib/step-limits';
 
 export const term = z.string().trim().min(1).max(200);
-export const dmMessage = z.string().trim().min(1).max(4000).refine(text => personalize(text, null).trim() !== '', { message: 'inclua um texto além do nome' });
+// Sem interromper no limite, o zod ainda passaria o texto inteiro para a conferência seguinte.
+export const dmMessage = z.string().trim().min(1).max(4000, { abort: true }).refine(text => personalize(text, null).trim() !== '', { message: 'inclua um texto além do nome' });
 export function messageFits(rule: { dmMessage: string; buttons?: unknown[] }, ctx: z.RefinementCtx) {
   if (!dmFits(rule.dmMessage, Boolean(rule.buttons?.length))) ctx.addIssue({ code: 'custom', message: 'a mensagem passa do limite da Meta', path: ['dmMessage'] });
 }
