@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { selectedAccount } from '@/lib/accounts';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import { Settings as SettingsIcon, AtSign, Sliders, ShieldOff, Plus, RefreshCw } from 'lucide-react';
+import { Settings as SettingsIcon, AtSign, Sliders, ShieldOff, KeyRound, Plus, RefreshCw } from 'lucide-react';
 import { updateSettings, rotateToken, revokeToken, subscribe } from './actions';
 import { TestVisitors } from '@/components/test-visitors';
 import { InstagramLogin } from '@/components/instagram-login';
@@ -159,6 +159,14 @@ export default async function SettingsPage({searchParams}: {searchParams:Promise
         </>}
       </Card>
       <SecuritySection enabled={totpEnabled} remainingBackupCodes={backupRemaining} />
+
+      <Card className="flex-row flex-wrap items-center justify-between gap-3 p-6">
+        <div className="min-w-0 flex-1 basis-56 space-y-1">
+          <h2 className="font-semibold flex items-center gap-2"><KeyRound className="w-4 h-4 text-muted-foreground" /> Chaves de leitura</h2>
+          <p className="text-sm text-pretty text-muted-foreground">Ligue relatórios e assistentes de IA às regras e métricas.</p>
+        </div>
+        <Button nativeButton={false} size="sm" variant="outline" render={<Link href="/settings/keys" />}>Ver chaves</Button>
+      </Card>
 
       <Card className="gap-0 p-6">
         <form key={acc.id} action={saveSettings} className="space-y-4">

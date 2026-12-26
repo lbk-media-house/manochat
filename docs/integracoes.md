@@ -1,6 +1,6 @@
 # Integrações opcionais
 
-As duas integrações vêm desativadas. Para habilitar uma delas, edite `.env.live` em um editor privado, salve e execute `bash install.sh live`. O arquivo [de exemplo](../.env.example) lista os campos sem valores secretos.
+As integrações vêm desativadas. As chaves de leitura são criadas no painel. Para habilitar o cadastro por HTTP ou a IA, edite `.env.live` em um editor privado, salve e execute `bash install.sh live`. O arquivo [de exemplo](../.env.example) lista os campos sem valores secretos.
 
 ## Cadastrar palavras por HTTP
 
@@ -26,6 +26,38 @@ Para incluir [botões com link](uso.md#botões-e-links), envie `buttons` com at�
 A chave de uma regra combina conta, termo e publicação. Por padrão a mesma chave atualiza o texto da DM, as variações, o comentário público e o estado ativo. Novas regras herdam o modo de envio da conta. O endpoint preserva a escolha do painel nas atualizações e rejeita o campo `intentMode`. Com `seExistir` igual a `recusar`, uma repetição idêntica retorna 200 e uma alteração conflitante retorna 409. A criação retorna 201. A resposta de sucesso inclui `id`, `primaryTerm` e `created`.
 
 O limite é 8 KiB e 30 chamadas por minuto por IP e processo. Retornos possíveis incluem 400 para conteúdo inválido, com `account_required` se faltar escolher a conta e `account_not_found` se ela não existir, 401 para credencial incorreta, 413 para corpo grande, 429 por excesso de chamadas e 503 quando a API está desativada. Para desativar, remova a variável e execute o instalador novamente.
+
+## Ler regras e métricas
+
+Em **Configurações > Chaves de leitura**, crie uma chave para cada sistema que vai consultar o painel. Copie o valor na hora, porque ele não aparece de novo. A chave vence no prazo escolhido e pode ser revogada antes. Quem tiver uma delas lê todas as contas da instalação, com o texto das regras, os botões e os resultados. A chave não altera regras, não envia mensagens e não mostra quem escreveu.
+
+Envie a chave no cabeçalho, nunca no endereço.
+
+```sh
+curl -H "Authorization: Bearer $CHAVE" "https://seu-dominio.example/api/v1/summary?days=7"
+```
+
+| Endereço | Ferramenta no MCP | Campos opcionais | Conteúdo |
+| --- | --- | --- | --- |
+| `/api/v1/accounts` | `list_accounts` | `account`, `days` | Contas, seguidores e variação |
+| `/api/v1/summary` | `get_summary` | `account`, `days` | Mensagens recebidas, pedidos, envios e cliques |
+| `/api/v1/rules` | `list_rules` | `account`, `page` | Regras, da mais usada à menos usada |
+| `/api/v1/rule` | `get_rule` | `days` | Uma regra e os resultados dela. O campo `id` é obrigatório |
+| `/api/v1/posts` | `list_posts` | `account`, `days`, `order`, `limit` | Publicações com as métricas do Instagram |
+
+`account` aceita o nome de usuário ou o ID profissional. `days` vai de 1 a 90, conta o dia de hoje e vale 30 sem o campo. `order` aceita `views`, `reach`, `likes`, `comments`, `saved`, `shares` e `sent`. Um valor `null` significa que a Meta não informou. Prazos de [retenção](operacao.md#dados-e-retenção) também encurtam o que estas consultas alcançam.
+
+O limite é de 120 consultas por minuto por chave e por processo. Quem envia uma chave recusada tem o mesmo limite por IP. Duas consultas rodam por vez, e as outras esperam. Os retornos de erro são 400 para um campo inválido, 401 para uma chave recusada, 404 para algo que não existe, 429 para o limite e 500 para uma falha interna, registrada nos logs. O MCP também usa 403 para um pedido vindo de outro site e 413 para um corpo acima de 64 KiB.
+
+### Conectar um assistente de IA
+
+O endereço do servidor MCP é `https://seu-dominio.example/api/mcp`, com transporte Streamable HTTP e a mesma chave no cabeçalho `Authorization`. No Claude Code, por exemplo:
+
+```sh
+claude mcp add --transport http manochat https://seu-dominio.example/api/mcp --header "Authorization: Bearer $CHAVE"
+```
+
+O assistente precisa aceitar um cabeçalho próprio. Clientes que só conectam por OAuth não funcionam. O que o assistente consultar vai para o provedor dele, incluindo o texto das regras e das legendas. Consulte a [decisão sobre a leitura](adr/0012-api-de-leitura-e-mcp.md).
 
 ## Classificar intenção e moderar comentários
 

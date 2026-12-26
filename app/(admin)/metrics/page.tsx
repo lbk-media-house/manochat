@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { and, asc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { ArrowDown, ChartLine, Eye, Heart, Images, Send, Users } from 'lucide-react';
-import { accountDays, accounts, db, events, igMedia } from '@/lib/db';
+import { accountDays, accounts, db } from '@/lib/db';
 import { selectedAccount } from '@/lib/accounts';
 import { APP_TIME_ZONE, formatDate } from '@/lib/format-date';
 import { combine, shortDay, summarizeDays } from '@/lib/metrics-summary';
+import { listPosts, postTotals, type PostOrder } from '@/lib/posts';
 import { parseRange, type RangeKey } from '@/lib/range';
 import { DayChart } from '@/components/day-chart';
 import { RangeSelector } from '@/components/range-selector';
@@ -17,19 +18,16 @@ export const dynamic = 'force-dynamic';
 
 const PAGE_SIZE = 25;
 const RANGES: RangeKey[] = ['7d', '30d', '90d'];
-const sent = sql<number>`(select count(*) from ${events} e where e.account_id = ${igMedia.accountId} and e.meta_object_id = ${igMedia.id}
-  and e.event_type = 'comment' and e.status = 'matched_sent')::int`;
 const columns = {
-  views: { label: 'Visualizações', order: igMedia.views },
-  reach: { label: 'Alcance', order: igMedia.reach },
-  likes: { label: 'Curtidas', order: igMedia.likes },
-  comments: { label: 'Comentários', order: igMedia.comments },
-  saved: { label: 'Salvos', order: igMedia.saved },
-  shares: { label: 'Compart.', order: igMedia.shares },
-  sent: { label: 'DMs', order: sent }
-};
-type Column = keyof typeof columns;
-const isColumn = (value: string | undefined): value is Column => value !== undefined && Object.hasOwn(columns, value);
+  views: { label: 'Visualizações' },
+  reach: { label: 'Alcance' },
+  likes: { label: 'Curtidas' },
+  comments: { label: 'Comentários' },
+  saved: { label: 'Salvos' },
+  shares: { label: 'Compart.' },
+  sent: { label: 'DMs' }
+} satisfies Record<PostOrder, { label: string }>;
+const isColumn = (value: string | undefined): value is PostOrder => value !== undefined && Object.hasOwn(columns, value);
 
 const number = (value: number | null) => value === null ? '-' : value.toLocaleString('pt-BR');
 const compact = (value: number | null) => value === null || value < 100_000 ? number(value)
@@ -47,25 +45,11 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   const shown = selected ? [selected] : list;
   const ids = shown.map(account => account.id);
 
-  const published = and(inArray(igMedia.accountId, ids), gte(igMedia.postedAt, range.since));
-  const [totals] = await db.select({
-    posts: sql<number>`count(*)::int`,
-    read: sql<number>`count(${igMedia.metricsAt})::int`,
-    views: sql<number | null>`sum(${igMedia.views})::float8`,
-    interactions: sql<number | null>`sum(case when num_nonnulls(${igMedia.likes}, ${igMedia.comments}, ${igMedia.saved}, ${igMedia.shares}) > 0
-      then coalesce(${igMedia.likes}, 0) + coalesce(${igMedia.comments}, 0) + coalesce(${igMedia.saved}, 0) + coalesce(${igMedia.shares}, 0) end)::float8`,
-    sent: sql<number>`coalesce(sum(${sent}), 0)::int`
-  }).from(igMedia).where(published);
+  const totals = await postTotals(ids, range.since);
 
   const pages = Math.max(1, Math.ceil(totals.posts / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, parseInt(params.page ?? '1') || 1));
-  const posts = await db.select({
-    accountId: igMedia.accountId, account: accounts.igUsername, id: igMedia.id, permalink: igMedia.permalink, shortcode: igMedia.shortcode,
-    caption: igMedia.caption, postedAt: igMedia.postedAt, views: igMedia.views, reach: igMedia.reach, likes: igMedia.likes,
-    comments: igMedia.comments, saved: igMedia.saved, shares: igMedia.shares, sent
-  }).from(igMedia).innerJoin(accounts, eq(accounts.id, igMedia.accountId)).where(published)
-    .orderBy(...(sort ? [sql`${columns[sort].order} desc nulls last`] : []), sql`${igMedia.postedAt} desc`, igMedia.accountId, igMedia.id)
-    .limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE);
+  const posts = await listPosts(ids, range.since, sort, PAGE_SIZE, (page - 1) * PAGE_SIZE);
 
   const days = await db.select().from(accountDays).where(and(inArray(accountDays.accountId, ids),
     gte(accountDays.day, sql`(${range.since.toISOString()}::timestamptz at time zone ${APP_TIME_ZONE})::date`))).orderBy(asc(accountDays.day));
@@ -158,7 +142,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                 <TableHead aria-sort={sort ? undefined : 'descending'}>
                   <Link href={href({})} className="inline-flex items-center gap-1">Data{!sort && <ArrowDown className="size-3.5" />}</Link>
                 </TableHead>
-                {(Object.keys(columns) as Column[]).map(key => (
+                {(Object.keys(columns) as PostOrder[]).map(key => (
                   <TableHead key={key} className="text-right last:pr-4" aria-sort={sort === key ? 'descending' : undefined}>
                     <Link href={href({ sort: key })} className="inline-flex items-center gap-1">
                       {sort === key && <ArrowDown className="size-3.5" />}{columns[key].label}
@@ -176,7 +160,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                   </TableCell>
                   {showAccount && <TableCell className="max-w-36 truncate" title={post.account}>@{post.account}</TableCell>}
                   <TableCell className="text-muted-foreground tabular-nums">{formatDate(post.postedAt!)}</TableCell>
-                  {(Object.keys(columns) as Column[]).map(key => <TableCell key={key} className="text-right tabular-nums last:pr-4">{number(post[key])}</TableCell>)}
+                  {(Object.keys(columns) as PostOrder[]).map(key => <TableCell key={key} className="text-right tabular-nums last:pr-4">{number(post[key])}</TableCell>)}
                 </TableRow>
               ))}
               {!posts.length && (

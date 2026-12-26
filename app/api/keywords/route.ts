@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { db, accounts } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { bearerMatches } from '@/lib/api/bearer';
+import { readBody } from '@/lib/api/body';
 import { keywordInput } from '@/lib/api/keyword-input';
 import { dmFits } from '@/lib/dm-text';
 import { activeButtons, saveButtons } from '@/lib/links';
@@ -39,17 +40,8 @@ export async function POST(req: NextRequest) {
     return json(401, { error: 'unauthorized' });
   }
 
-  const reader = req.body?.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (let r = await reader?.read(); r && !r.done; r = await reader!.read()) {
-    if ((total += r.value.byteLength) > MAX_BODY_BYTES) {
-      await reader!.cancel();
-      return json(413, { error: 'payload_too_large' });
-    }
-    chunks.push(r.value);
-  }
-  const raw = Buffer.concat(chunks).toString('utf8');
+  const raw = await readBody(req, MAX_BODY_BYTES);
+  if (raw === null) return json(413, { error: 'payload_too_large' });
 
   let body: unknown;
   try { body = JSON.parse(raw); } catch { return json(400, { error: 'invalid_json' }); }
