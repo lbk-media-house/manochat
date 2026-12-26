@@ -1,8 +1,10 @@
-import { type Transaction, db, events as eventsTable, accounts as accountsTable, keywords as kwTable, dedupSends, settings as settingsTable, igMedia, moderatedMedia, moderationActions } from '@/lib/db';
+import { type Transaction, db, events as eventsTable, accounts as accountsTable, keywords as kwTable, dedupSends, linkSends, settings as settingsTable, igMedia, moderatedMedia, moderationActions } from '@/lib/db';
 import { eq, and, gt, isNull, or, sql } from 'drizzle-orm';
 import { mayProcess } from '@/lib/test-visitors';
 import { matchKeyword } from '@/lib/matching/match';
-import { sendDmToCommenter, sendDmToUser, postCommentOnMedia, setCommentHidden, MetaError } from '@/lib/meta/client';
+import { findUsername, sendDmToCommenter, sendDmToUser, postCommentOnMedia, setCommentHidden, MetaError } from '@/lib/meta/client';
+import { activeButtons, trackedButtons } from '@/lib/links';
+import { personalize } from '@/lib/dm-text';
 import { decrypt } from '@/lib/crypto';
 import { logger } from '@/lib/logger';
 import { buildSignals } from '@/lib/intent/signals';
@@ -213,9 +215,16 @@ export async function processEvent(eventId: string): Promise<void> {
   }
 
   const accessToken = decrypt(acc.igAccessToken);
-  const deliver = () => event.eventType === 'comment' && event.metaEventId
-    ? sendDmToCommenter(event.metaEventId, matched.dmMessage, accessToken, acc.igUserId)
-    : sendDmToUser(event.fromIgUserId, matched.dmMessage, accessToken, acc.igUserId);
+  const username = event.fromUsername ?? (matched.dmMessage.includes('{username}') ? await findUsername(event.fromIgUserId, accessToken) : null);
+  const message = personalize(matched.dmMessage, username);
+  const links = await activeButtons(db, matched.id);
+  const deliver = async () => {
+    // Fora de qualquer transação: a mensagem pode chegar mesmo sem confirmação, e o link precisa abrir.
+    const buttons = await trackedButtons(eventId, links);
+    return event.eventType === 'comment' && event.metaEventId
+      ? sendDmToCommenter(event.metaEventId, message, accessToken, acc.igUserId, buttons)
+      : sendDmToUser(event.fromIgUserId, message, accessToken, acc.igUserId, buttons);
+  };
 
   async function recordSend(tx: Transaction, messageId: string) {
     if (force) {
@@ -226,6 +235,7 @@ export async function processEvent(eventId: string): Promise<void> {
     } else {
       await tx.insert(dedupSends).values(dedupKey);
     }
+    if (links.length) await tx.update(linkSends).set({ delivered: true }).where(eq(linkSends.eventId, eventId));
     await tx.update(kwTable).set({ timesSent: sql`${kwTable.timesSent} + 1`, lastSentAt: new Date() }).where(eq(kwTable.id, matched.id));
     await tx.update(eventsTable).set({
       status: 'matched_sent',
@@ -281,7 +291,7 @@ export async function processEvent(eventId: string): Promise<void> {
   const publicText = matched.replyText || setting?.defaultReplyText;
   if (!testing && publicText && event.eventType === 'comment' && event.metaObjectId) {
     try {
-      await postCommentOnMedia(event.metaObjectId, publicText, accessToken);
+      await postCommentOnMedia(event.metaObjectId, personalize(publicText, username), accessToken);
       await db.update(eventsTable).set({ replySentAt: new Date() }).where(eq(eventsTable.id, eventId));
     } catch (err) {
       logger.warn({ err, eventId }, 'public reply failed (non-fatal)');

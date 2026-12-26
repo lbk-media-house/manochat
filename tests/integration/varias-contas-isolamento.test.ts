@@ -57,7 +57,7 @@ it('modera só na conta que escolheu a publicação e responde com a regra e o a
   expect((await receive(second)).status).toBe('matched_sent');
   expect(moderateComment).toHaveBeenCalledTimes(1);
   expect(sendDmToCommenter).toHaveBeenCalledTimes(1);
-  expect(sendDmToCommenter).toHaveBeenCalledWith(comment, second, 'token-202', '202');
+  expect(sendDmToCommenter).toHaveBeenCalledWith(comment, second, 'token-202', '202', []);
 });
 
 it('guarda a decisão, o estado e a legenda de cada conta para o mesmo comentário', async () => {

@@ -23,7 +23,10 @@ const securityHeaders = [
 const nextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      { source: '/r/:path*', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] }
+    ];
   }
 };
 

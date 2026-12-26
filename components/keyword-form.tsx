@@ -3,6 +3,8 @@ import { AccountField, type AccountOption } from '@/components/account-select';
 import { IntentModeField } from '@/components/intent-settings';
 import type { IntentMode } from '@/lib/intent/types';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { ButtonFields, type DmButton } from '@/components/button-fields';
+import { dmFits } from '@/lib/dm-text';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card } from '@/components/ui/card';
@@ -17,8 +19,8 @@ interface Props {
   /** Só na criação. Uma regra salva não muda de conta. */
   accounts?: AccountOption[];
   accountId: string;
-  initial?: { id?: string; intentMode: IntentMode | null; primaryTerm: string; variations: string[]; dmMessage: string; replyText: string | null; isActive: boolean; fuzzyEnabled: boolean; mediaId: string | null; mediaPermalink?: string | null };
-  onSubmit: (data: { intentMode: string | null; primaryTerm: string; variations: string[]; dmMessage: string; replyText: string | null; isActive: boolean; fuzzyEnabled: boolean; mediaId: string | null; accountId?: string }) => Promise<void>;
+  initial?: { id?: string; intentMode: IntentMode | null; primaryTerm: string; variations: string[]; dmMessage: string; replyText: string | null; isActive: boolean; fuzzyEnabled: boolean; mediaId: string | null; mediaPermalink?: string | null; buttons: DmButton[] };
+  onSubmit: (data: { intentMode: string | null; primaryTerm: string; variations: string[]; dmMessage: string; replyText: string | null; isActive: boolean; fuzzyEnabled: boolean; mediaId: string | null; buttons: DmButton[]; accountId?: string }) => Promise<void>;
   onResolveMedia: (accountId: string, url: string) => Promise<{ id: string; permalink: string; caption: string | null } | null>;
 }
 
@@ -29,6 +31,8 @@ export function KeywordForm({ accounts, accountId: initialAccount, initial, onSu
   const [variations, setVariations] = useState<string[]>(initial?.variations ?? []);
   const [varInput, setVarInput] = useState('');
   const [dm, setDm] = useState(initial?.dmMessage ?? '');
+  const [buttons, setButtons] = useState<DmButton[]>(initial?.buttons ?? []);
+  const tooLong = !dmFits(dm.trim(), buttons.length > 0);
   const [reply, setReply] = useState(initial?.replyText ?? '');
   const [fuzzy, setFuzzy] = useState(initial?.fuzzyEnabled ?? true);
   const [active, setActive] = useState(initial?.isActive ?? true);
@@ -62,7 +66,7 @@ export function KeywordForm({ accounts, accountId: initialAccount, initial, onSu
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!accountId) return;
+    if (!accountId || tooLong) return;
     if (scope === 'post' && !media) {
       setMediaError('Escolha a publicação antes de salvar.');
       return;
@@ -74,6 +78,7 @@ export function KeywordForm({ accounts, accountId: initialAccount, initial, onSu
       primaryTerm: primary, variations, dmMessage: dm, replyText: reply || null,
       isActive: active, fuzzyEnabled: fuzzy, intentMode: intentMode === 'inherit' ? null : intentMode,
       mediaId: scope === 'post' ? media!.id : null,
+      buttons: buttons.map(({ id, title, url }) => ({ id, title, url })),
       ...(accounts && { accountId })
     });
     router.push('/keywords');
@@ -135,8 +140,13 @@ export function KeywordForm({ accounts, accountId: initialAccount, initial, onSu
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="kw-dm">Mensagem DM</Label>
-          <Textarea id="kw-dm" maxLength={4000} value={dm} onChange={e=>setDm(e.target.value)} required rows={3} placeholder="Texto da resposta" />
+          <Textarea id="kw-dm" maxLength={4000} value={dm} onChange={e=>setDm(e.target.value)} required rows={3} placeholder="Texto da resposta" aria-describedby="kw-dm-help" aria-invalid={tooLong} />
+          <p id="kw-dm-help" className="text-sm text-pretty text-muted-foreground">Escreva {'{username}'} onde quiser o nome de usuário de quem vai receber.</p>
+          {tooLong && <p role="alert" className="text-sm text-pretty text-destructive">
+            {buttons.length ? 'Com botões, a mensagem vai até 640 caracteres, e acentos e emojis ocupam mais. Encurte o texto.' : 'O Instagram aceita cerca de 1.000 caracteres. Encurte a mensagem.'}
+          </p>}
         </div>
+        <ButtonFields value={buttons} onChange={setButtons} />
         <div className="space-y-1.5">
           <Label htmlFor="kw-reply">Resposta pública (opcional)</Label>
           <Textarea id="kw-reply" maxLength={2000} value={reply} onChange={e=>setReply(e.target.value)} rows={2} placeholder="Texto do comentário" />
@@ -147,7 +157,7 @@ export function KeywordForm({ accounts, accountId: initialAccount, initial, onSu
           <Label className="font-normal"><Checkbox checked={active} onCheckedChange={v=>setActive(v === true)} /> Ativo</Label>
         </div>
         <div className="flex gap-3 pt-2">
-          <Button type="submit" disabled={saving || resolving || !accountId}>{saving ? 'Salvando...' : 'Salvar'}</Button>
+          <Button type="submit" disabled={saving || resolving || !accountId || tooLong}>{saving ? 'Salvando...' : 'Salvar'}</Button>
           <Button type="button" variant="ghost" className="text-muted-foreground" onClick={()=>router.push('/keywords')}>Cancelar</Button>
         </div>
       </form>

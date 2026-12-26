@@ -2,7 +2,7 @@ export function extractUrl(text: string | null | undefined): { url: string; disp
   if (!text) return null;
   const m = text.match(/https?:\/\/[^\s)]+/);
   if (!m) return null;
-  const url = m[0].replace(/[.,;:!?]+$/, '');
+  const url = /^https?:\/\/\S+$/.test(text) ? text : m[0].replace(/[.,;:!?]+$/, '');
   try {
     const u = new URL(url);
     const path = u.pathname === '/' ? '' : u.pathname;

@@ -8,6 +8,7 @@ import {instagramLogin, LoginConfigError} from '@/lib/ig/login';
 import {identify, identifyAll, tokenRefreshEnabled, RefreshConfigError} from '@/lib/ig/connection';
 import {readRetention, RetentionConfigError} from '@/worker/retention';
 import {demoMetrics} from './demo-data';
+import {saveButtons} from '@/lib/links';
 
 async function setup() {
   readRetention(process.env);
@@ -45,8 +46,9 @@ async function setup() {
         testVisitorIds:mode === 'test' ? [] : null, metaAppId:appId, webhookVerifyToken:verify}).returning();
       await tx.insert(settings).values({accountId:account.id});
       if (demo) {
-        await tx.insert(keywords).values({accountId:account.id, primaryTerm:'guia',
-          dmMessage:'Seu guia de exemplo está em https://example.org/guia', fuzzyEnabled:false});
+        const [rule] = await tx.insert(keywords).values({accountId:account.id, primaryTerm:'guia',
+          dmMessage:'Oi, {username}! Seu guia de exemplo está pronto.', fuzzyEnabled:false}).returning();
+        await saveButtons(tx, account.id, rule.id, [{title:'Abrir o guia', url:'https://example.org/guia'}]);
         const {media, days} = demoMetrics(account.id);
         await tx.insert(igMedia).values(media);
         await tx.insert(accountDays).values(days);

@@ -13,7 +13,8 @@ export async function getBoss(): Promise<PgBoss> {
     retryLimit: 3,
     retryDelay: 30,
     retryBackoff: true,
-    expireInSeconds: 60
+    // Precisa cobrir um lote inteiro com a Meta lenta. Ao vencer, o evento volta à fila com o primeiro envio ainda em curso.
+    expireInSeconds: 600
   });
   await boss.start();
   await boss.createQueue(QUEUE_PROCESS_EVENT);
