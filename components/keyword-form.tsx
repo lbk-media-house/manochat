@@ -23,7 +23,7 @@ interface Props {
   accounts?: AccountOption[];
   accountId: string;
   initial?: { id?: string; intentMode: IntentMode | null; primaryTerm: string; variations: string[]; dmMessage: string; replyText: string | null; isActive: boolean; fuzzyEnabled: boolean; mediaId: string | null; mediaPermalink?: string | null; buttons: DmButton[] };
-  onSubmit: (data: { intentMode: string | null; primaryTerm: string; variations: string[]; dmMessage: string; replyText: string | null; isActive: boolean; fuzzyEnabled: boolean; mediaId: string | null; buttons: DmButton[]; accountId?: string }) => Promise<void>;
+  onSubmit: (data: { intentMode: string | null; primaryTerm: string; variations: string[]; dmMessage: string; replyText: string | null; isActive: boolean; fuzzyEnabled: boolean; mediaId: string | null; buttons: DmButton[]; accountId?: string; wasWaiting?: boolean }) => Promise<void>;
   onResolveMedia: (accountId: string, url: string) => Promise<{ id: string; permalink: string; caption: string | null } | null>;
 }
 
@@ -82,7 +82,7 @@ export function KeywordForm({ canWait, accounts, accountId: initialAccount, init
       isActive: active, fuzzyEnabled: fuzzy, intentMode: intentMode === 'inherit' ? null : intentMode,
       mediaId: scope === 'post' ? media!.id : scope === 'next' ? NEXT_POST : null,
       buttons: buttons.map(({ id, title, url }) => ({ id, title, url })),
-      ...(accounts && { accountId })
+      ...(accounts ? { accountId } : { wasWaiting: initial?.mediaId === NEXT_POST })
     });
     router.push('/keywords');
   }

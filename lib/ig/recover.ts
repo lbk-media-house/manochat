@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { accounts, db, events, igMedia, keywords, type Account } from '@/lib/db';
 import { NEXT_POST } from '@/lib/next-post';
-import { GraphError, graphRequest } from './connection';
+import { GraphError, graphRequest, RefreshConfigError } from './connection';
 import { eachConnected, syncAccountMedia } from './maintenance';
 
 const MINUTE = 60_000;
@@ -15,11 +15,21 @@ const MAX_PAGES = 10;
 const MAX_NEW = 50;
 const RATE_LIMITS = [4, 17, 32, 613, 80002];
 
-const author = z.object({ id: z.string().min(1).max(64), username: z.string().max(64).optional() });
+/** Desligada sem valor. Quem desativou os comentários na Meta não pode passar a respondê-los com uma atualização. */
+export function recoveryEnabled() {
+  const mode = process.env.MANOCHAT_RECOVER_COMMENTS || 'off';
+  if (mode !== 'on' && mode !== 'off') throw new RefreshConfigError('MANOCHAT_RECOVER_COMMENTS deve ser on ou off.');
+  return mode === 'on' && process.env.MANOCHAT_MODE === 'live';
+}
+
+// O PostgreSQL recusa o caractere nulo e, com ele, o lote inteiro.
+const clean = (max: number) => z.string().max(max).transform(value => value.replaceAll('\0', ''));
+
+const author = z.object({ id: z.string().min(1).max(64), username: clean(64).optional() });
 const comment = z.object({
-  id: z.string().min(1).max(128), text: z.string().max(10_000).optional(), hidden: z.boolean().optional(), from: author,
+  id: z.string().min(1).max(128), text: clean(10_000).optional(), hidden: z.boolean().optional(), from: author,
   timestamp: z.string().transform(value => new Date(value)).refine(value => !Number.isNaN(value.getTime())),
-  replies: z.object({ data: z.array(z.object({ from: author.partial().optional() })) }).optional()
+  replies: z.object({ data: z.array(z.object({ from: author.partial().optional() })), paging: z.object({ next: z.string().optional() }).optional() }).optional()
 });
 const page = z.object({ data: z.array(z.unknown()), paging: z.object({ next: z.string().optional() }).optional() });
 type Comment = z.infer<typeof comment>;
@@ -40,10 +50,11 @@ async function readComments(mediaId: string, token: string, since: number) {
 
 /** Publicações com regra ativa. Uma regra geral vale para as mais recentes. */
 async function watchedPosts(account: Account, token: string) {
-  const rules = await db.select({ mediaId: keywords.mediaId }).from(keywords)
+  // O ID da regra pode vir do painel ou da API. Só vale o que foi lido da própria conta, porque um token pode alcançar outras.
+  const rules = await db.select({ mediaId: keywords.mediaId, own: igMedia.id }).from(keywords)
+    .leftJoin(igMedia, and(eq(igMedia.accountId, keywords.accountId), eq(igMedia.id, keywords.mediaId)))
     .where(and(eq(keywords.accountId, account.id), eq(keywords.isActive, true))).orderBy(desc(keywords.updatedAt));
-  // O ID da regra pode vir do painel ou da API e entra no caminho da chamada à Meta. A espera pela próxima publicação também sai aqui.
-  const posts = new Set(rules.flatMap(rule => /^\d{1,32}$/.test(rule.mediaId ?? '') ? [rule.mediaId!] : []));
+  const posts = new Set(rules.flatMap(rule => rule.own ?? []));
   if (rules.some(rule => rule.mediaId === null)) {
     await syncAccountMedia(account, token, 1);
     const recent = await db.select({ id: igMedia.id }).from(igMedia).where(eq(igMedia.accountId, account.id))
@@ -59,13 +70,15 @@ async function recover(account: Account, token: string) {
   const since = Math.max(Date.now() - WINDOW, account.updatedAt.getTime());
   const ours = (from?: { id?: string; username?: string }) =>
     from?.id === account.igUserId || from?.username?.toLowerCase() === account.igUsername.toLowerCase();
+  // Com mais respostas do que a página mostra, a da conta pode estar entre as que faltam.
+  const answered = ({ replies }: Comment) => Boolean(replies?.paging?.next) || replies?.data.some(reply => ours(reply.from));
   const missing = new Map<string, Comment & { mediaId: string }>();
   let failure: unknown;
   for (const mediaId of await watchedPosts(account, token)) {
     try {
       for (const item of await readComments(mediaId, token, since)) {
         const at = item.timestamp.getTime();
-        if (at < since || at > Date.now() - GRACE || item.hidden || ours(item.from) || item.replies?.data.some(reply => ours(reply.from))) continue;
+        if (at < since || at > Date.now() - GRACE || item.hidden || ours(item.from) || answered(item)) continue;
         missing.set(item.id, { ...item, mediaId });
       }
     } catch (error) {
@@ -80,11 +93,16 @@ async function recover(account: Account, token: string) {
   }
   const next = [...missing.values()].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime()).slice(0, MAX_NEW);
   // O worker põe na fila os eventos pendentes. Um aviso atrasado da Meta encontra o comentário já registrado.
-  const saved = next.length ? await db.insert(events).values(next.map(item => ({
+  const saved = next.length ? await db.transaction(async tx => {
+    // A leitura demora. Se a conta foi desconectada ou trocou de acesso, a próxima rodada decide de novo.
+    const [current] = await tx.select().from(accounts).where(eq(accounts.id, account.id)).for('share');
+    if (!current?.isActive || current.igAccessToken !== account.igAccessToken) return [];
+    return tx.insert(events).values(next.map(item => ({
     accountId: account.id, eventType: 'comment', status: 'pending', metaEventId: item.id, metaObjectId: item.mediaId,
     fromIgUserId: item.from.id, fromUsername: item.from.username ?? null, rawText: item.text ?? null,
     rawPayload: { recovered: item.timestamp.toISOString() }
-  }))).onConflictDoNothing({ target: [events.accountId, events.metaEventId] }).returning({ id: events.id }) : [];
+  }))).onConflictDoNothing({ target: [events.accountId, events.metaEventId] }).returning({ id: events.id });
+  }) : [];
   if (failure) throw failure;
   return saved.length;
 }
@@ -96,13 +114,18 @@ const withRules = async (waiting: boolean) => process.env.MANOCHAT_MODE !== 'liv
 
 /** Registra os comentários das últimas 24 horas que a Meta não avisou. */
 export async function recoverComments() {
+  if (!recoveryEnabled()) return 0;
   const ids = await withRules(false);
   return ids.length ? (await eachConnected(recover, ids)).reduce((sum, count) => sum + count, 0) : 0;
 }
 
+const refusedAt = new Map<string, number>();
+
 /** Prende cada regra em espera à primeira publicação feita depois que ela foi salva. */
 export async function bindNextPosts() {
-  const ids = await withRules(true);
+  // Insistir depois de uma recusa prolonga o bloqueio da Meta.
+  const ids = (await withRules(true)).filter(id => (refusedAt.get(id) ?? 0) < Date.now() - 10 * MINUTE);
+  for (const id of ids) refusedAt.set(id, Date.now());
   if (ids.length) await eachConnected(async (account, token) => {
     await syncAccountMedia(account, token, 1);
     await db.transaction(async tx => {
@@ -117,10 +140,15 @@ export async function bindNextPosts() {
         returning keywords.media_id, keywords.updated_at as since`);
       // Quem comentou antes da ligação volta à fila.
       for (const { media_id, since } of bound) {
-        await tx.update(events).set({ status: 'pending', processedAt: null }).where(and(
+        await tx.update(events).set({
+          status: 'pending', processedAt: null, receivedAt: sql`now()`,
+          // Preserva a data do comentário, para que nenhuma outra regra alcance o que veio antes dela.
+          rawPayload: sql`jsonb_build_object('since', ${events.receivedAt}) || coalesce(${events.rawPayload}, '{}')`
+        }).where(and(
           eq(events.accountId, account.id), eq(events.metaObjectId, media_id), eq(events.eventType, 'comment'),
-          eq(events.status, 'no_match'), sql`${events.receivedAt} > ${since}::timestamptz`));
+          eq(events.status, 'no_match'), sql`${events.receivedAt} > greatest(${since}::timestamptz, now() - interval '24 hours')`));
       }
     });
+    refusedAt.delete(account.id);
   }, ids);
 }

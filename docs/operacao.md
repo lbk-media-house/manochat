@@ -18,6 +18,7 @@ Proteja os arquivos `.env.demo`, `.env.test`, `.env.live` e, se existir, `.env.l
 | `IG_WEBHOOK_VERIFY_TOKEN` | Verificador escolhido pelo operador. Se mudar, repita a validação no painel da Meta. |
 | `IG_ACCESS_TOKEN` | Autorização inicial. Depois do cadastro, use **Configurações** para substituir o token. |
 | `MANOCHAT_TOKEN_REFRESH` | Em `live` com login direto, use `auto` para renovação pelo worker ou `manual` para troca manual. Login unificado e homologação usam troca manual. Sem valor, a renovação é manual. Veja o [guia do Instagram](meta.md#7-mantenha-o-acesso). |
+| `MANOCHAT_RECOVER_COMMENTS` | `on` para procurar [comentários que a Meta não avisou](uso.md#comentários-que-a-meta-não-avisou) ou `off`. Vale em `live`. Sem valor, a busca fica desligada. |
 | `MANOCHAT_API_TOKEN`, `LLM_*` | [Integrações opcionais](integracoes.md) |
 
 ## Dados e retenção
@@ -49,7 +50,7 @@ Os totais diários de seguidores e os números das publicações ficam no banco 
 
 A lista de publicações é um cache local de até 60 páginas de 50 itens por sincronização. Uma publicação removida na origem pode permanecer no cache.
 
-Defina uma política de retenção para mídia, fila, logs e backups. Para atender a pedidos de exclusão, localize os registros associados à conta, ao remetente e à publicação, confira também ações de moderação, provedores opcionais e cópias. O produto não automatiza todo esse processo. Mantenha informações de contato, privacidade e exclusão de dados disponíveis aos usuários.
+Defina uma política de retenção para mídia, fila, logs e backups. Para atender a pedidos de exclusão, localize os registros associados à conta, ao remetente e à publicação, confira também ações de moderação, provedores opcionais e cópias. Se o comentário ainda estiver no Instagram, apague-o ou oculte-o lá primeiro. Caso contrário, a busca de comentários pode registrá-lo de novo. O produto não automatiza todo esse processo. Mantenha informações de contato, privacidade e exclusão de dados disponíveis aos usuários.
 
 ## Supervisão
 
@@ -103,4 +104,4 @@ docker compose --env-file .env.live up -d --wait db
 docker compose --env-file .env.live exec -T db pg_restore -U manochat --exit-on-error --single-transaction --no-owner -d manochat < "$backup"
 ```
 
-**Antes de iniciar o worker restaurado**, defina `MANOCHAT_TOKEN_REFRESH=manual` no arquivo restaurado até encerrar o ensaio. Deixe os quatro prazos vazios na cópia da configuração para preservar o histórico durante a conferência. Versões antigas com limpeza fixa ignoram esses campos. Verifique as tabelas, as regras, a fila e os eventos pendentes antes de reativar a saída. Uma cópia antiga pode conter envios ainda pendentes. Pare a instalação anterior antes de reativar a substituta. Ao retomar o serviço, execute `bash install.sh live`, confira o acesso e faça um teste controlado. Para reverter uma atualização incompatível, recupere juntos o commit e o banco anteriores.
+**Antes de iniciar o worker restaurado**, defina `MANOCHAT_TOKEN_REFRESH=manual` e `MANOCHAT_RECOVER_COMMENTS=off` no arquivo restaurado até encerrar o ensaio. Deixe os quatro prazos vazios na cópia da configuração para preservar o histórico durante a conferência. Versões antigas com limpeza fixa ignoram esses campos. Verifique as tabelas, as regras, a fila e os eventos pendentes antes de reativar a saída. Uma cópia antiga pode conter envios ainda pendentes. Pare a instalação anterior antes de reativar a substituta. A cópia também não conhece as respostas enviadas depois dela. Espere 24 horas desde a reativação antes de voltar a ligar a busca de comentários, para que ninguém receba a mesma mensagem outra vez. Ao retomar o serviço, execute `bash install.sh live`, confira o acesso e faça um teste controlado. Para reverter uma atualização incompatível, recupere juntos o commit e o banco anteriores.

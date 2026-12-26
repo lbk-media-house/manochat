@@ -6,7 +6,7 @@ import { processEvent } from './handlers/process-event';
 import { LoginConfigError } from '@/lib/ig/login';
 import { tokenRefreshEnabled, RefreshConfigError } from '@/lib/ig/connection';
 import { renewTokenIfDue, syncMedia, validateAccounts } from '@/lib/ig/maintenance';
-import { bindNextPosts, recoverComments } from '@/lib/ig/recover';
+import { bindNextPosts, recoverComments, recoveryEnabled } from '@/lib/ig/recover';
 import { prune, readRetention, RetentionConfigError } from './retention';
 import { logger } from '@/lib/logger';
 
@@ -50,6 +50,7 @@ async function main() {
   if (!['live','demo','test'].includes(process.env.MANOCHAT_MODE ?? '')) throw new Error('Modo inválido');
   const policy = readRetention(process.env);
   tokenRefreshEnabled();
+  recoveryEnabled();
   logger.info({ retention: policy }, 'Prazos de retenção em dias, null indica limpeza desativada');
   const boss = await getBoss();
   await boss.work(QUEUE_PROCESS_EVENT, { batchSize: 4 }, async jobs => {
