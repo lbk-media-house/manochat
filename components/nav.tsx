@@ -3,7 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
-import { ChartLine, LayoutDashboard, KeyRound, Activity, Settings, Plus, LogOut, ShieldBan, Menu, X, SunMoon } from 'lucide-react';
+import { ChartLine, LayoutDashboard, KeyRound, Activity, Settings, Plus, LogOut, ShieldBan, Menu, MessagesSquare, X, SunMoon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -13,6 +13,7 @@ const items = [
   { href: '/metrics', label: 'Métricas', Icon: ChartLine },
   { href: '/keywords', label: 'Palavras-chave', Icon: KeyRound },
   { href: '/events', label: 'Eventos', Icon: Activity },
+  { href: '/inbox', label: 'Conversas', Icon: MessagesSquare },
   { href: '/moderation', label: 'Moderação', Icon: ShieldBan },
   { href: '/settings', label: 'Configurações', Icon: Settings }
 ];
@@ -49,7 +50,7 @@ export function Nav() {
           </div>
         </div>
         <div className="flex items-center gap-1">
-          <Button nativeButton={false} render={<Link href="/keywords/new" />} size="sm" className="hidden md:inline-flex"><Plus /> Nova palavra</Button>
+          <Button nativeButton={false} render={<Link href="/keywords/new" />} size="sm" className="hidden md:inline-flex" title="Nova palavra"><Plus /> <span className="xl:sr-only">Nova palavra</span></Button>
           <Button size="icon-sm" variant="ghost" aria-label="Alternar tema" onClick={()=> {
             const dark = document.documentElement.classList.toggle('dark');
             document.cookie = 'theme='+(dark ? 'dark':'light')+'; Path=/; Max-Age=31536000; SameSite=Lax';
@@ -61,7 +62,7 @@ export function Nav() {
             aria-label="Sair" className="text-muted-foreground"
             onClick={() => signOut({ callbackUrl: '/login' })}
           >
-            <LogOut /><span className="hidden sm:inline">Sair</span>
+            <LogOut /><span className="hidden sm:inline xl:hidden">Sair</span>
           </Button>
         </div>
       </div>

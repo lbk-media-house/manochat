@@ -83,6 +83,12 @@ Se a publicação ainda não saiu, escolha **Próxima publicação** e salve. A 
 
 Uma regra de publicação também responde aos comentários feitos no anúncio criado a partir dela. A resposta pública fica no anúncio em que a pessoa comentou.
 
+## Conversas
+
+**Conversas** mostra as mensagens diretas da conta escolhida no topo, das mais recentes às mais antigas. Abra uma delas para ler as últimas 20 mensagens e responder. A Meta aceita a resposta por aqui até 24 horas depois da última mensagem da pessoa. Passado esse prazo, continue pelo Instagram. Uma resposta sua conta como conversa humana para o [filtro de intenção](#quando-enviar-a-dm).
+
+Fotos, áudios e outros conteúdos sem texto aparecem indicados e precisam ser abertos no Instagram. A tela não se atualiza sozinha e não guarda as mensagens. Para funcionar, a conta precisa da permissão de mensagens descrita no [guia da Meta](meta.md). Se outro aplicativo controla as conversas da conta, a Meta pode recusar a resposta. Veja a [decisão sobre as conversas](adr/0013-conversas-no-painel.md).
+
 ## Comentários que a Meta não avisou
 
 A Meta envia um aviso a cada comentário, mas alguns não chegam. Com a busca ligada, a cada dez minutos o ManoChat lê os comentários das publicações com regra ativa e registra os que faltaram. Uma regra para todos os posts cobre as dez publicações mais recentes, e cada conta lê até 25 publicações por rodada. Os comentários encontrados passam pelas mesmas regras, revisão e limites dos demais.
