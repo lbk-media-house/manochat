@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Demo } from '@/components/demo';
+import { NoAccount } from '@/components/no-account';
 import { accounts, db, events, keywords } from '@/lib/db';
 import { selectedAccount } from '@/lib/accounts';
 import { sql, gte, eq, and, desc, type SQL } from 'drizzle-orm';
@@ -23,7 +24,8 @@ export default async function DashboardPage({ searchParams: searchParamsPromise 
   const searchParams = await searchParamsPromise;
   const range = parseRange(searchParams.range);
 
-  const { selected, showAccount } = await selectedAccount();
+  const { list, selected, showAccount } = await selectedAccount();
+  if (!list.length) return <div className="space-y-6"><h1 className="text-xl font-semibold">Visão geral</h1><NoAccount /></div>;
   const ofAccount = selected ? eq(keywords.accountId, selected.id) : undefined;
 
   const [total, health] = await Promise.all([funnel(range.since, selected?.id), readHealth()]);

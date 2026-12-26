@@ -43,18 +43,23 @@ if [[ ! -e "$file" ]]; then
     [[ "$login" == unified || "$login" == instagram ]] || { echo 'Escolha unified ou instagram.'; exit 1; }
     read -rp 'ID do aplicativo no painel da Meta: ' app
     [[ "$app" =~ ^[0-9]+$ ]] || exit 1
-    secret='' token=''
+    secret='' token='' login_id=''
     if [[ "$login" == unified ]]; then
       read_private 'Segredo do app da Meta que assina os webhooks:' secret
-      if [[ "$mode" == test ]]; then
-        read_private 'Token de usuário do sistema para uma única conta do Instagram:' token
-      else
-        echo 'Todas as contas do Instagram liberadas neste token serão cadastradas.'
-        read_private 'Token de usuário do sistema:' token
-      fi
+      id_name=META_LOGIN_CONFIG_ID
+      id_label='ID da configuração de login'
+      token_label='Token de usuário do sistema para uma única conta do Instagram:'
     else
       read_private 'Instagram App Secret que assina os webhooks:' secret
-      read_private 'Token da conta do Instagram:' token
+      id_name=INSTAGRAM_APP_ID
+      id_label='ID do app do Instagram'
+      token_label='Token da conta do Instagram:'
+    fi
+    if [[ "$mode" == test ]]; then
+      read_private "$token_label" token
+    else
+      read -rp "$id_label (deixe em branco para conectar com um token no painel): " login_id
+      [[ "$login_id" =~ ^[0-9]*$ ]] || { echo 'Use só os números do ID.'; exit 1; }
     fi
     read_private 'Verificador do webhook que você guardou (mínimo 32 caracteres):' verify
     [[ ${#verify} -ge 32 ]] || { echo 'Verificador curto.'; exit 1; }
@@ -73,7 +78,8 @@ if [[ ! -e "$file" ]]; then
         printf 'MANOCHAT_TOKEN_REFRESH=auto\n'
       fi
       [[ "$mode" == test ]] || printf 'MANOCHAT_RECOVER_COMMENTS=on\n'
-      printf "META_APP_ID=%s\nMETA_APP_SECRET='%s'\nIG_ACCESS_TOKEN='%s'\n" "$app" "$secret" "$token"
+      printf "META_APP_ID=%s\nMETA_APP_SECRET='%s'\n" "$app" "$secret"
+      if [[ "$mode" == test ]]; then printf "IG_ACCESS_TOKEN='%s'\n" "$token"; else printf '%s=%s\n' "$id_name" "$login_id"; fi
     fi
   } > "$file"
   set +C
@@ -94,6 +100,7 @@ for ((i=0;i<60;i++)); do
       "${compose[@]}" rm -f setup >/dev/null
     fi
     echo "ManoChat iniciado em $(sed -n 's/^NEXTAUTH_URL=//p' "$file")"
+    [[ "$mode" != live || -z "${email:-}" ]] || echo 'Configure o webhook na Meta, entre no painel e conecte a primeira conta em Configurações.'
     exit 0
   fi
   sleep 2

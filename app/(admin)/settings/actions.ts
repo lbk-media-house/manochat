@@ -8,6 +8,7 @@ import { connectedMode, inviteHash, matchingInstallation, visitorId } from '@/li
 import { and, eq, inArray, isNotNull, isNull, ne, notInArray, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { identifyAll } from '@/lib/ig/connection';
+import { installation } from '@/lib/ig/installation';
 import { addAccounts, replaceToken, requestSync, subscribed } from '@/lib/ig/connect';
 import { authorizationUrl, CALLBACK_PATH, createLogin, LOGIN_COOKIE, LOGIN_SECONDS, loginId, panelUrl } from '@/lib/ig/oauth';
 import { decrypt, encrypt } from '@/lib/crypto';
@@ -57,9 +58,10 @@ export async function startLogin(accountId: string | null) {
   const { email } = await requireAdmin();
   const id = loginId();
   if (!id || !email || !z.string().uuid().nullable().safeParse(accountId).success) throw new Error('Login indisponível');
-  const [base] = await db.select().from(accounts).where(accountId ? eq(accounts.id, accountId) : undefined).limit(1);
-  if (!base || !matchingInstallation(base)) throw new Error('Login indisponível');
-  const { state, cookie } = createLogin(email, accountId ? base : null);
+  const [origin = null] = accountId ? await db.select().from(accounts).where(eq(accounts.id, accountId)) : [];
+  const base = await installation();
+  if (!base || (accountId && (!origin || !matchingInstallation(origin)))) throw new Error('Login indisponível');
+  const { state, cookie } = createLogin(email, origin);
   (await cookies()).set(LOGIN_COOKIE, cookie, {
     httpOnly: true, secure: panelUrl('/').protocol === 'https:', sameSite: 'lax', path: CALLBACK_PATH, maxAge: LOGIN_SECONDS
   });

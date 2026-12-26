@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { getBoss, QUEUE_PROCESS_EVENT, QUEUE_SECOND_MESSAGE, QUEUE_SYNC_MEDIA } from '@/lib/queue/boss';
-import { db, events } from '@/lib/db';
+import { accounts, db, events } from '@/lib/db';
 import { eq, lt, and, sql } from 'drizzle-orm';
 import { processEvent } from './handlers/process-event';
 import { sendSecondMessage } from './handlers/second-message';
@@ -83,7 +83,10 @@ async function main() {
   void clean();
   setInterval(clean, 86400000);
   if (process.env.MANOCHAT_MODE !== 'demo') {
+    // Antes da primeira conta não há o que conferir na Meta.
+    const connected = () => db.$count(accounts).catch(() => 1);
     const refresh = async () => {
+      if (!await connected()) return;
       try {
         if (await renewTokenIfDue()) logger.info('Acesso ao Instagram renovado');
       } catch {
@@ -91,7 +94,9 @@ async function main() {
       }
       await syncMedia().catch(() => logger.warn('Confira as permissões de mídia e o token no Instagram'));
     };
-    const validate = () => validateAccounts().catch(() => logger.warn('Confira em Configurações a conexão de cada conta com o Instagram'));
+    const validate = async () => {
+      if (await connected()) await validateAccounts().catch(() => logger.warn('Confira em Configurações a conexão de cada conta com o Instagram'));
+    };
     if (process.env.MANOCHAT_MODE === 'test') {
       void validate();
     } else {

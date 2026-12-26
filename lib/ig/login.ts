@@ -2,7 +2,7 @@ export const loginTypes = ['instagram', 'unified'] as const;
 
 export class LoginConfigError extends Error {}
 
-export function instagramLogin() {
+export function instagramLogin(): (typeof loginTypes)[number] {
   const login = process.env.MANOCHAT_IG_LOGIN ?? 'instagram';
   if (login !== 'instagram' && login !== 'unified') {
     throw new LoginConfigError('MANOCHAT_IG_LOGIN deve ser instagram ou unified.');
