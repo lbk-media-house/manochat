@@ -1,23 +1,23 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
 import { accounts, db } from '@/lib/db';
 import { identifyAll } from '@/lib/ig/connection';
 import { connectOwners } from '@/lib/ig/connect';
 import { accessMark, CALLBACK_PATH, exchangeCode, LOGIN_COOKIE, loginId, MissingPermission, panelUrl, readLogin } from '@/lib/ig/oauth';
 import { instagramLogin } from '@/lib/ig/login';
 import { logger } from '@/lib/logger';
+import { currentUser } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   const id = loginId();
   if (!id) return new NextResponse(null, { status: 404 });
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.email) return NextResponse.redirect(panelUrl('/login'));
+  const user = await currentUser();
+  if (!user) return NextResponse.redirect(panelUrl('/login'));
+  if (user.role !== 'admin') return NextResponse.redirect(panelUrl('/settings'));
 
   const params = req.nextUrl.searchParams;
-  const login = readLogin(req.cookies.get(LOGIN_COOKIE)?.value, params.get('state'), session.user.email);
+  const login = readLogin(req.cookies.get(LOGIN_COOKIE)?.value, params.get('state'), user.email);
   if (!login) {
     // Uma volta forjada não pode derrubar o login em andamento. O cookie vence sozinho.
     return leave('/settings/connect', { login: 'expired' }, false);

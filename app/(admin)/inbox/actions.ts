@@ -1,16 +1,16 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { getServerSession } from 'next-auth';
 import { z } from 'zod';
-import { authOptions } from '@/lib/auth';
 import { decrypt } from '@/lib/crypto';
 import { replyFits } from '@/lib/dm-text';
 import { inboxAccount, inboxProblem, readConversation } from '@/lib/ig/inbox';
+import { logger } from '@/lib/logger';
 import { MetaError, sendDmToUser } from '@/lib/meta/client';
+import { requireUser } from '@/lib/session';
 
 /** Devolve o que impediu o envio, ou null se a Meta confirmou. */
 export async function sendReply(accountId: string, conversationId: string, value: string) {
-  if (!(await getServerSession(authOptions))?.user) throw new Error('unauthorized');
+  const { id: userId } = await requireUser();
   const text = z.string().trim().min(1).refine(replyFits).parse(value);
   const account = await inboxAccount(accountId);
   if (!account) return 'Esta conta não está disponível.';
@@ -27,6 +27,7 @@ export async function sendReply(accountId: string, conversationId: string, value
     // Em uma falha do lado da Meta, a mensagem pode ter saído.
     return error instanceof MetaError && error.httpStatus < 500 ? 'A Meta recusou a mensagem. Tente pelo Instagram.' : 'Não deu para confirmar o envio. Confira a conversa no Instagram antes de repetir.';
   }
+  logger.info({ userId }, 'Resposta enviada pelo painel');
   revalidatePath('/inbox', 'layout');
   return null;
 }

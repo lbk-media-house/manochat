@@ -25,7 +25,8 @@ const nextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
-      { source: '/r/:path*', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] }
+      { source: '/r/:path*', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
+      { source: '/invite/:path*', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] }
     ];
   }
 };

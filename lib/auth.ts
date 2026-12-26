@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import type { NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import bcrypt from 'bcryptjs';
@@ -7,6 +8,10 @@ import { isLockedOut, recordAttempt, extractIp } from '@/lib/auth-attempts';
 import { decrypt } from '@/lib/crypto';
 import { verifyTotp, consumeBackupCode } from '@/lib/totp';
 import { logger } from '@/lib/logger';
+import { tokenUser } from '@/lib/token-user';
+
+// Hash de um valor aleatório descartado, com o mesmo custo das senhas.
+const noUserHash = bcrypt.hash(randomBytes(32).toString('hex'), 12);
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -29,7 +34,8 @@ export const authOptions: NextAuthOptions = {
         }
 
         const [u] = await db.select().from(users).where(eq(users.email, email)).limit(1);
-        const passwordOk = !!u && await bcrypt.compare(creds.password, u.passwordHash);
+        // Compara mesmo sem cadastro. O tempo da resposta não pode dizer se o e-mail existe.
+        const passwordOk = await bcrypt.compare(creds.password, u?.passwordHash ?? await noUserHash) && !!u;
         if (!passwordOk) {
           await recordAttempt(email, ip, false);
           logger.warn({ email, ip }, 'login failed: bad password');
@@ -66,6 +72,10 @@ export const authOptions: NextAuthOptions = {
       }
     })
   ],
+  callbacks: {
+    // Sem o banco, o acesso é negado, mas um erro aqui faria o NextAuth apagar o cookie de todo mundo.
+    session: async ({ session, token }) => ({ expires: session.expires, user: await tokenUser(token).catch(() => null) ?? undefined })
+  },
   session: { strategy: 'jwt', maxAge: 30 * 24 * 60 * 60 },
   pages: { signIn: '/login' }
 };

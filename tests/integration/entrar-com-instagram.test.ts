@@ -42,7 +42,7 @@ beforeEach(async () => {
   vi.stubEnv('NEXTAUTH_URL', 'https://chat.example.org');
   vi.stubEnv('META_APP_SECRET', SECRET);
   vi.stubGlobal('fetch', meta);
-  session.mockReset().mockResolvedValue({ user: { email: 'admin@example.org' } });
+  session.mockReset().mockResolvedValue({ user: { email: 'admin@example.org', role: 'admin' } });
   queue.mockReset();
   jar.set.mockReset();
   calls.length = 0;
@@ -98,7 +98,7 @@ it('leva ao login unificado com a configuração e o app da instalação', async
 it('não começa sem sessão, sem configuração ou fora do ambiente live', async () => {
   session.mockResolvedValue(null);
   expect((await start()).target).toBe('unauthorized');
-  session.mockResolvedValue({ user: { email: 'admin@example.org' } });
+  session.mockResolvedValue({ user: { email: 'admin@example.org', role: 'admin' } });
   for (const [name, value] of [['INSTAGRAM_APP_ID', ''], ['INSTAGRAM_APP_ID', '7 or 1'], ['META_APP_SECRET', ''], ['MANOCHAT_MODE', 'demo'], ['MANOCHAT_MODE', 'test']]) {
     vi.stubEnv(name, value);
     expect((await start()).url).toBeNull();
@@ -253,11 +253,11 @@ it('recusa volta sem pedido, de outra pessoa, vencida, trocada ou forjada, sem c
   ] as [Record<string, string>, string | undefined][]) {
     expect((await back(query, sent)).location!.search).toBe('?login=expired');
   }
-  session.mockResolvedValue({ user: { email: 'outra@example.org' } });
+  session.mockResolvedValue({ user: { email: 'outra@example.org', role: 'admin' } });
   expect((await back({ code: 'c', state }, cookie)).location!.search).toBe('?login=expired');
   session.mockResolvedValue(null);
   expect((await back({ code: 'c', state }, cookie)).location!.pathname).toBe('/login');
-  session.mockResolvedValue({ user: { email: 'admin@example.org' } });
+  session.mockResolvedValue({ user: { email: 'admin@example.org', role: 'admin' } });
   vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 11 * 60000 });
   expect((await back({ code: 'c', state }, cookie)).location!.search).toBe('?login=expired');
   expect(meta).not.toHaveBeenCalled();

@@ -11,7 +11,7 @@ import { updateSettings } from '@/app/(admin)/settings/actions';
 import { updateKeyword } from '@/app/(admin)/keywords/actions';
 import { getServerSession } from 'next-auth';
 
-vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => ({ user: { email: 'admin@example.invalid' } })) }));
+vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => ({ user: { email: 'admin@example.invalid', role: 'admin' } })) }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/lib/queue/boss', () => ({ QUEUE_PROCESS_EVENT: 'test', getBoss: async () => ({ send: vi.fn() }) }));
 vi.mock('@/lib/llm/classifier', () => ({ classifyIntent: vi.fn() }));

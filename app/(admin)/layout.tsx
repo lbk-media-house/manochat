@@ -4,12 +4,11 @@ import { Nav } from '@/components/nav';
 import { AccountSwitcher } from '@/components/account-select';
 import { selectedAccount } from '@/lib/accounts';
 
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { currentUser } from '@/lib/session';
 import { redirect } from 'next/navigation';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  if (!(await getServerSession(authOptions))?.user) redirect('/login');
+  if (!await currentUser()) redirect('/login');
   const testing = process.env.MANOCHAT_MODE === 'test';
   const [policy] = testing ? await db.select({ replies: accounts.testReplies }).from(accounts).limit(1) : [];
   const { list, selected } = await selectedAccount();

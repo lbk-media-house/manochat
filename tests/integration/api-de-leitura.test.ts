@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, expect, it, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
-import { accountDays, accounts, db, events, igMedia, keywords, links, readKeys } from '@/lib/db';
+import { accountDays, accounts, db, events, igMedia, keywords, links, readKeys, users } from '@/lib/db';
 import { createReadKey } from '@/lib/api/read-keys';
 import * as results from '@/lib/results';
 import { createKey, revokeKey } from '@/app/(admin)/settings/keys/actions';
@@ -14,11 +14,10 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 const SECRETS = ['token-cifrado', 'verificador', 'texto-de-visitante', 'visitante.exemplo', '555001'];
 let key: string, first: string, rule: string, report: string, ip = 0;
 
-const clean = async () => { results.forgetReports(); await db.delete(readKeys); await db.delete(keywords); await db.delete(accounts); };
+const clean = async () => { results.forgetReports(); await db.delete(readKeys); await db.delete(users); await db.delete(keywords); await db.delete(accounts); };
 beforeEach(async () => {
   await clean();
   process.env.NEXTAUTH_URL = 'https://mano.example.invalid';
-  session = { user: { email: 'admin@example.invalid' } };
   ip++;
   const [a, b] = await db.insert(accounts).values(['um', 'dois'].map((name, i) => ({
     igUserId: '100' + i, igUsername: 'Conta_' + name, igAccessToken: 'token-cifrado', metaAppId: '1', webhookVerifyToken: 'verificador', isActive: i === 0, createdAt: new Date(i)
@@ -38,7 +37,9 @@ beforeEach(async () => {
     accountId: id, eventType: 'comment', metaEventId: 'c-' + id, metaObjectId: 'p1', fromIgUserId: '555001', fromUsername: 'visitante.exemplo',
     rawText: 'texto-de-visitante', matchedKeywordId: id === a.id ? rule : null, status: id === a.id ? 'matched_sent' : 'no_match', rawPayload: {}
   })));
-  key = await createReadKey('Relatórios', 30);
+  const [admin] = await db.insert(users).values({ email: 'admin@example.invalid', role: 'admin', passwordHash: 'x' }).returning();
+  session = { user: admin };
+  key = await createReadKey('Relatórios', 30, admin.id);
 });
 afterAll(clean);
 

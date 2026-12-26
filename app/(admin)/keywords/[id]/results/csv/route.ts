@@ -1,13 +1,12 @@
 import type { NextRequest } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { currentUser } from '@/lib/session';
 import { findRule, resultRange, ruleResults } from '@/lib/results';
 
 export const dynamic = 'force-dynamic';
 
 // O layout do painel não protege rotas. A sessão é conferida aqui.
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await getServerSession(authOptions))?.user) return new Response(null, { status: 401 });
+  if (!await currentUser()) return new Response(null, { status: 401 });
   const rule = await findRule((await params).id);
   if (!rule) return new Response(null, { status: 404 });
   const range = resultRange(req.nextUrl.searchParams.get('range'));

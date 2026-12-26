@@ -133,6 +133,17 @@ Comentários e mensagens de uma conta conectada não acionam as regras das outra
 
 **Desconectar localmente** interrompe os envios da conta escolhida e preserva o histórico e as regras. As outras continuam funcionando. Para conectar uma nova, siga o [guia da Meta](meta.md#8-inclua-outras-contas).
 
+## Trabalhar em equipe
+
+Em **Configurações > Equipe**, informe o e-mail da pessoa, escolha o acesso e copie o link do convite. O ManoChat não envia e-mail. Mande o link só para essa pessoa, porque quem abrir primeiro cria a senha. Ele vale por sete dias e serve uma vez.
+
+| Acesso | O que alcança |
+| --- | --- |
+| Colaboração | Regras, eventos, conversas, moderação e métricas de todas as contas |
+| Administração | Tudo isso, mais as contas conectadas, os ajustes de envio, as chaves de leitura e a equipe |
+
+Remover alguém encerra o acesso no pedido seguinte. Os convites abertos e as chaves de leitura que essa pessoa criou também deixam de valer, e o mesmo acontece com quem passa da administração para a colaboração. Antes, troque as chaves que alguma integração ainda usa. Os [links públicos](#link-público) de resultados continuam abertos até você encerrar cada um. Quem esqueceu a senha ou perdeu o segundo fator precisa de um novo convite. Remova o acesso e convide outra vez. Ninguém altera o próprio acesso, então mantenha duas pessoas na administração quando puder. Veja a [decisão sobre a equipe](adr/0014-equipe-e-papeis.md).
+
 ## Conferir uma instalação restaurada
 
 Antes de permitir envios, confira as regras e o comentário padrão em **Configurações**. Um padrão salvo em uma instalação antiga pode passar a ser publicado em cada comentário elegível sem resposta própria. A resposta da palavra-chave tem prioridade. Para preservar o envio apenas por mensagem privada, limpe o padrão e as respostas públicas das regras correspondentes. Revise também as [instruções de intenção e moderação](integracoes.md#personalizar-as-instruções-da-ia) antes de reconectar a conta.

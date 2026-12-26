@@ -11,7 +11,7 @@ Proteja os arquivos `.env.demo`, `.env.test`, `.env.live` e, se existir, `.env.l
 | `DB_PASSWORD` | Acesso ao PostgreSQL interno. O Compose monta a variável `DATABASE_URL` dos serviços. |
 | `MASTER_KEY` | Chave de 32 bytes em hexadecimal para AES-256-GCM. Preserve a original junto do plano de recuperação. |
 | `NEXTAUTH_SECRET` | Protege as sessões. A troca invalida as sessões existentes. |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Cadastro do primeiro administrador. Alterar esses campos não redefine um usuário existente. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Cadastro do primeiro administrador. Alterar esses campos não redefine um usuário existente. Convide as outras pessoas pela [equipe](uso.md#trabalhar-em-equipe). |
 | `MANOCHAT_IG_LOGIN` | `unified` para login unificado ou `instagram` para login direto. A ausência da variável preserva o login direto. Valor vazio ou diferente do cadastro impede a conexão. |
 | `META_APP_ID`, `META_APP_SECRET` | Identificam o app e validam a assinatura do webhook |
 | `META_LOGIN_CONFIG_ID`, `INSTAGRAM_APP_ID` | Opcionais. Ativam o [login pelo painel](meta.md#9-ative-o-login-pelo-painel) no login unificado e no direto, nessa ordem. Não são segredos. |
@@ -86,6 +86,10 @@ A migração `0013_instagram_metrics` acrescenta campos opcionais nas publicaç�
 ## Atualizar para as etapas da mensagem
 
 A migração `0016_rule_steps` acrescenta campos opcionais nas regras e nos eventos. As etapas começam desligadas, e as regras existentes respondem como antes. Para receber os toques nos botões, uma conta já conectada precisa de duas ações. No app da Meta, ative o campo **messaging_postbacks** como descreve o [guia da Meta](meta.md#5-habilite-os-eventos-nas-duas-pontas). Depois, use **Refazer inscrição de eventos** em **Configurações** para cada conta, ou `bash manage.sh subscribe` para todas. Uma versão anterior não reconhece quem aguarda um toque. Para voltar, restaure juntos o commit e o banco.
+
+## Atualizar para a equipe
+
+A migração `0018_team` acrescenta o papel de cada pessoa, a tabela de convites e quem criou cada chave de leitura. Quem já tinha acesso continua com ele, como administração. As sessões abertas permanecem válidas. Com uma pessoa só no painel, as chaves de leitura que já existiam ficam no nome dela. Com mais de uma, elas aparecem como **Sem autoria registrada** e continuam valendo quando alguém sai, então confira a lista e revogue as que não reconhecer. A versão anterior não grava o papel de um cadastro novo. Para voltar, restaure juntos o commit e o banco.
 
 ## Backup, atualização e recuperação
 

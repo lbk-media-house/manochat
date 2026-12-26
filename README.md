@@ -2,7 +2,7 @@
 
 Configure respostas privadas no Instagram. Você escolhe as palavras, as mensagens e as publicações em que cada regra vale. Também pode [definir quando enviar](docs/uso.md#quando-enviar-a-dm) para a conta inteira ou para cada regra. O painel mostra quais pedidos foram atendidos, quais ficaram para revisão e por quê.
 
-O ManoChat roda no seu servidor. Cada instalação atende uma ou várias contas profissionais do Instagram, com um administrador. A demonstração funciona com dados fictícios, sem credenciais da Meta e sem serviço de IA.
+O ManoChat roda no seu servidor. Cada instalação atende uma ou várias contas profissionais do Instagram, com uma ou mais pessoas no painel. A demonstração funciona com dados fictícios, sem credenciais da Meta e sem serviço de IA.
 
 ## Experimente no computador
 

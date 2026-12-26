@@ -2,22 +2,16 @@
 import { db, accounts, moderatedMedia, moderationActions } from '@/lib/db';
 import { and, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
 import { findMediaByUrl } from '@/lib/ig/find-media';
 import { setCommentHidden } from '@/lib/meta/client';
 import { matchingInstallation } from '@/lib/test-visitors';
 import { decrypt } from '@/lib/crypto';
-
-async function requireAuth() {
-  const s = await getServerSession(authOptions);
-  if (!s?.user) throw new Error('unauthorized');
-}
+import { requireUser } from '@/lib/session';
 
 export type EnableResult = { ok: true } | { ok: false; error: string };
 
 export async function enableModeration(accountId: string, url: string): Promise<EnableResult> {
-  await requireAuth();
+  await requireUser();
 
   const media = await findMediaByUrl(accountId, url);
   if (!media) {
@@ -33,14 +27,14 @@ export async function enableModeration(accountId: string, url: string): Promise<
 }
 
 export async function setModerationEnabled(accountId: string, mediaId: string, enabled: boolean) {
-  await requireAuth();
+  await requireUser();
   await db.update(moderatedMedia).set({ enabled })
     .where(and(eq(moderatedMedia.accountId, accountId), eq(moderatedMedia.mediaId, mediaId)));
   revalidatePath('/moderation');
 }
 
 export async function hideNow(actionId: string) {
-  await requireAuth();
+  await requireUser();
 
   const [action] = await db.select().from(moderationActions).where(eq(moderationActions.id, actionId)).limit(1);
   if (!action) throw new Error('ação não encontrada');
@@ -62,7 +56,7 @@ export async function hideNow(actionId: string) {
 }
 
 export async function undoHide(actionId: string) {
-  await requireAuth();
+  await requireUser();
 
   const [action] = await db.select().from(moderationActions).where(eq(moderationActions.id, actionId)).limit(1);
   if (!action) throw new Error('ação não encontrada');

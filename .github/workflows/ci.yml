@@ -29,9 +29,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: bash scripts/test-integration.sh
-      - run: npm run build
-        env:
-          DATABASE_URL: postgres://localhost/build
+      # A imagem copia só parte do repositório, então o build passa por ela.
+      - run: docker build .
   security:
     if: github.event.repository.private == false
     runs-on: ubuntu-24.04
