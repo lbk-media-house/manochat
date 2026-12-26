@@ -2,9 +2,8 @@ CREATE TABLE "link_sends" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"link_id" uuid NOT NULL,
 	"event_id" uuid NOT NULL,
-	"sent_at" timestamp with time zone,
-	"clicks" integer DEFAULT 0 NOT NULL,
-	"first_click_at" timestamp with time zone
+	"delivered" boolean DEFAULT false NOT NULL,
+	"clicks" integer DEFAULT 0 NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "links" (

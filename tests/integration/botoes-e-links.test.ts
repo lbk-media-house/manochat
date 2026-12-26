@@ -90,6 +90,19 @@ it('não conta robôs de prévia nem consulta sem abertura', async () => {
   for (const agent of ['facebookexternalhit/1.1', 'meta-externalagent/1.1', 'Googlebot/2.1', 'Slackbot-LinkExpanding 1.0', 'WhatsApp/2.23']) expect((await open(url, GET, agent)).status).toBe(302);
   expect((await open(url, HEAD)).status).toBe(302);
   expect((await ruleClicks()).get(id)).toEqual({ sent: 1, clicked: 0 });
+  await open(url, GET, 'Mozilla/5.0 (Linux; Android 13; CUBOT X70) Instagram');
+  expect((await ruleClicks()).get(id)).toEqual({ sent: 1, clicked: 1 });
+});
+
+it('uma falha do banco não leva o código do link ao registro', async () => {
+  await create();
+  await comment();
+  const [{ url }] = buttonsOf(sent[0].body);
+  const log = vi.spyOn(logger, 'error');
+  vi.spyOn(db, 'update').mockImplementationOnce(() => { throw new Error('Failed query params: ' + url); });
+  expect((await open(url)).status).toBe(503);
+  expect(log).toHaveBeenCalledOnce();
+  expect(JSON.stringify(log.mock.calls)).not.toContain(new URL(url).pathname.slice(3));
 });
 
 it('só redireciona para um endereço cadastrado', async () => {
@@ -188,11 +201,19 @@ it('recusa botões e mensagens fora do limite', async () => {
   for (const over of [
     { buttons: Array(4).fill(button) }, { buttons: [{ ...button, title: '' }] }, { buttons: [{ ...button, title: 'x'.repeat(21) }] },
     ...['javascript:alert(1)', 'data:text/html,x', '/guia', 'https://', 'ftp://example.org/', 'https://example.org/' + 'x'.repeat(2000), 'https://usuario:senha@example.org/'].map(url => ({ buttons: [{ ...button, url }] })),
+    { buttons: [{ ...button, url: 'https://example.org/' + 'é'.repeat(700) }] }, { dmMessage: 'é'.repeat(351) },
     { dmMessage: 'x'.repeat(641) }, { dmMessage: 'x'.repeat(625) + '{username}' }, { buttons: [], dmMessage: 'é'.repeat(501) }
   ]) await expect(create(over)).rejects.toThrow();
   expect(await db.$count(keywords)).toBe(0);
   expect(await db.$count(links)).toBe(0);
   await create({ buttons: [], dmMessage: 'é'.repeat(500) });
+});
+
+it('a versão em texto cabe no limite mesmo com a mensagem mais longa', async () => {
+  await create({ dmMessage: 'é'.repeat(350), buttons: Array.from({ length: 3 }, (_, i) => ({ title: 'ã'.repeat(20), url: 'https://example.org/' + i })) });
+  answer = body => body.message.attachment ? Response.json({ error: { code: 100, message: 'template' } }, { status: 400 }) : ok();
+  expect((await comment()).status).toBe('matched_sent');
+  expect(new TextEncoder().encode(sent[1].body.message.text).length).toBeLessThanOrEqual(1000);
 });
 
 it('a API cria, preserva, troca e retira os botões', async () => {
@@ -224,10 +245,15 @@ it('a API cria, preserva, troca e retira os botões', async () => {
 
 it('na homologação, o envio com botões passa pela lista de visitantes', async () => {
   vi.stubEnv('MANOCHAT_MODE', 'test');
-  await db.update(accounts).set({ testVisitorIds: ['900'], testReplies: true, testSince: new Date(0) });
+  await db.update(accounts).set({ testVisitorIds: ['900', '901'], testReplies: true, testSince: new Date(0) });
   await create();
   const event = await comment({ fromIgUserId: '900', testRevision: 0 });
   expect(event.status).toBe('matched_sent');
+  expect((await open(buttonsOf(sent[0].body)[0].url)).status).toBe(302);
+  // A Meta pode entregar sem que a confirmação chegue. O link precisa abrir mesmo assim.
+  sent = [];
+  answer = () => { throw new Error('conexão perdida'); };
+  expect((await comment({ fromIgUserId: '901', testRevision: 0 })).status).toBe('matched_failed');
   expect((await open(buttonsOf(sent[0].body)[0].url)).status).toBe(302);
 });
 
@@ -235,13 +261,15 @@ it('apagar eventos antigos mantém os links e a contagem', async () => {
   const id = await create();
   await comment();
   const [{ url }] = buttonsOf(sent[0].body);
-  answer = () => Response.json({ error: { code: 10 } }, { status: 400 });
+  answer = () => { throw new Error('conexão perdida'); };
   await comment();
-  expect(await db.$count(linkSends)).toBe(4);
+  const [{ url: lost }] = buttonsOf(sent[1].body);
+  await open(url);
   await db.update(events).set({ receivedAt: new Date(0), processedAt: new Date(0) });
   await prune(readRetention({ MANOCHAT_RETENTION_EVENTS_DAYS: '30' }));
   expect(await db.$count(events)).toBe(0);
-  expect(await db.$count(linkSends)).toBe(2);
-  expect((await open(url)).status).toBe(302);
+  for (const each of [url, lost]) expect((await open(each)).status).toBe(302);
+  // Nada além da contagem fica na linha. Uma data permitiria achar a pessoa em `dedup_sends`.
+  expect(Object.keys((await db.select().from(linkSends))[0]).sort()).toEqual(['clicks', 'delivered', 'eventId', 'id', 'linkId']);
   expect((await ruleClicks()).get(id)).toEqual({ sent: 1, clicked: 1 });
 });

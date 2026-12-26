@@ -31,9 +31,6 @@ export async function prune(policy: ReturnType<typeof readRetention>) {
         where status in ('matched_sent', 'matched_failed', 'rate_limited', 'no_match', 'self_ignored', 'moderated', 'deduped',
           'test_received', 'test_identified', 'test_blocked')
           and greatest(received_at, processed_at) < ${cutoff(policy.events)}`);
-      // Endereços enviados continuam abrindo. Só saem os de mensagens que não foram entregues.
-      await tx.execute(sql`delete from link_sends where sent_at is null
-        and not exists (select 1 from events where events.id = link_sends.event_id)`);
     }
     if (policy.moderation) {
       await tx.execute(sql`delete from moderation_actions

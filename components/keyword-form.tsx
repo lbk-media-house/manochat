@@ -143,7 +143,7 @@ export function KeywordForm({ accounts, accountId: initialAccount, initial, onSu
           <Textarea id="kw-dm" maxLength={4000} value={dm} onChange={e=>setDm(e.target.value)} required rows={3} placeholder="Texto da resposta" aria-describedby="kw-dm-help" aria-invalid={tooLong} />
           <p id="kw-dm-help" className="text-sm text-pretty text-muted-foreground">Escreva {'{username}'} onde quiser o nome de usuário de quem vai receber.</p>
           {tooLong && <p role="alert" className="text-sm text-pretty text-destructive">
-            {buttons.length ? 'Com botões, o Instagram aceita até 640 caracteres. Encurte a mensagem.' : 'O Instagram aceita cerca de 1.000 caracteres. Encurte a mensagem.'}
+            {buttons.length ? 'Com botões, a mensagem vai até 640 caracteres, e acentos e emojis ocupam mais. Encurte o texto.' : 'O Instagram aceita cerca de 1.000 caracteres. Encurte a mensagem.'}
           </p>}
         </div>
         <ButtonFields value={buttons} onChange={setButtons} />

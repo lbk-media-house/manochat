@@ -1126,11 +1126,12 @@
           "primaryKey": false,
           "notNull": true
         },
-        "sent_at": {
-          "name": "sent_at",
-          "type": "timestamp with time zone",
+        "delivered": {
+          "name": "delivered",
+          "type": "boolean",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": false
         },
         "clicks": {
           "name": "clicks",
@@ -1138,12 +1139,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
-        },
-        "first_click_at": {
-          "name": "first_click_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {

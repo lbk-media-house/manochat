@@ -64,7 +64,7 @@ O primeiro endpoint verifica a aplicação web. O segundo retorna 503 se o banco
 
 A renovação e o login pelo painel usam chamadas HTTPS de servidor para servidor. A Meta exige a credencial ou o segredo do app no endereço de algumas delas. A volta do login traz um código de uso único em `/api/instagram/callback`. Desative o registro de endereços completos, parâmetros e cabeçalhos também nas requisições de saída, inclusive no monitoramento. O worker registra uma falha sem mostrar a credencial. A substituição fica cifrada no banco. Uma cópia anterior pode conter um token que já não funciona.
 
-Use uma origem HTTPS dedicada, controle acesso ao painel, monitore falhas e aplique limites de tráfego no proxy. Evite registrar URLs com parâmetros de busca. O painel usa sessões com validade de 30 dias e permite ativar autenticação por aplicativo. Guarde os códigos de recuperação antes de fechar a tela. A instalação não envia e-mails de redefinição.
+Use uma origem HTTPS dedicada, controle acesso ao painel, monitore falhas e aplique limites de tráfego no proxy. Evite registrar URLs com parâmetros de busca. Mantenha `/r/` acessível sem login no proxy, porque é ali que os botões das mensagens abrem, e deixe esses endereços fora do registro de acesso: cada um corresponde a uma mensagem. O painel usa sessões com validade de 30 dias e permite ativar autenticação por aplicativo. Guarde os códigos de recuperação antes de fechar a tela. A instalação não envia e-mails de redefinição.
 
 ## Atualizar o filtro de intenção
 

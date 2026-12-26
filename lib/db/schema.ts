@@ -89,10 +89,9 @@ export const linkSends = pgTable('link_sends', {
   linkId: uuid('link_id').notNull().references(() => links.id, { onDelete: 'cascade' }),
   // Agrupa os botões de uma mensagem. Sem chave estrangeira, a contagem continua depois que o evento expira.
   eventId: uuid('event_id').notNull(),
-  // null até a Meta confirmar o envio.
-  sentAt: timestamp('sent_at', { withTimezone: true }),
-  clicks: integer('clicks').notNull().default(0),
-  firstClickAt: timestamp('first_click_at', { withTimezone: true })
+  // Sem data, que ligaria a linha à pessoa em `dedup_sends` depois da limpeza dos eventos.
+  delivered: boolean('delivered').notNull().default(false),
+  clicks: integer('clicks').notNull().default(0)
 }, t => ({
   eventLink: uniqueIndex('link_sends_event_link_unique').on(t.eventId, t.linkId),
   link: index('link_sends_link').on(t.linkId)

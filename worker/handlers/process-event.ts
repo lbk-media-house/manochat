@@ -218,8 +218,9 @@ export async function processEvent(eventId: string): Promise<void> {
   const username = event.fromUsername ?? (matched.dmMessage.includes('{username}') ? await findUsername(event.fromIgUserId, accessToken) : null);
   const message = personalize(matched.dmMessage, username);
   const links = await activeButtons(db, matched.id);
-  const deliver = async (tx: Transaction | typeof db) => {
-    const buttons = await trackedButtons(tx, eventId, links);
+  const deliver = async () => {
+    // Fora de qualquer transação: a mensagem pode chegar mesmo sem confirmação, e o link precisa abrir.
+    const buttons = await trackedButtons(eventId, links);
     return event.eventType === 'comment' && event.metaEventId
       ? sendDmToCommenter(event.metaEventId, message, accessToken, acc.igUserId, buttons)
       : sendDmToUser(event.fromIgUserId, message, accessToken, acc.igUserId, buttons);
@@ -234,7 +235,7 @@ export async function processEvent(eventId: string): Promise<void> {
     } else {
       await tx.insert(dedupSends).values(dedupKey);
     }
-    if (links.length) await tx.update(linkSends).set({ sentAt: new Date() }).where(eq(linkSends.eventId, eventId));
+    if (links.length) await tx.update(linkSends).set({ delivered: true }).where(eq(linkSends.eventId, eventId));
     await tx.update(kwTable).set({ timesSent: sql`${kwTable.timesSent} + 1`, lastSentAt: new Date() }).where(eq(kwTable.id, matched.id));
     await tx.update(eventsTable).set({
       status: 'matched_sent',
@@ -263,11 +264,11 @@ export async function processEvent(eventId: string): Promise<void> {
           await tx.update(eventsTable).set(blocked).where(eq(eventsTable.id, eventId));
           return;
         }
-        await recordSend(tx, (await deliver(tx)).messageId);
+        await recordSend(tx, (await deliver()).messageId);
       });
       return;
     }
-    dmRes = await deliver(db);
+    dmRes = await deliver();
   } catch (err) {
     // O rollback solta a trava da regra e ela pode ter sido removida antes deste registro.
     const matchedKeywordId = testing ? null : matched.id;

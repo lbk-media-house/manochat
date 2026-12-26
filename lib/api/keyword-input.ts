@@ -10,8 +10,8 @@ export const button = z.object({
   title: z.string().trim().min(1).max(MAX_TITLE),
   url: z.string().trim().max(2000).transform((value, ctx) => {
     const url = URL.canParse(value) ? new URL(value) : null;
-    if (url && /^https?:$/.test(url.protocol) && !url.username && !url.password) return url.href;
-    ctx.addIssue({ code: 'custom', message: 'use um endereço http ou https' });
+    if (url && /^https?:$/.test(url.protocol) && !url.username && !url.password && url.href.length <= 2000) return url.href;
+    ctx.addIssue({ code: 'custom', message: 'use um endereço http ou https de até 2.000 caracteres' });
     return z.NEVER;
   })
 }).strict();
