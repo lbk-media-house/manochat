@@ -13,7 +13,8 @@ export async function readHealth() {
   const [work] = await db.execute(sql`select
     (select count(*)::int from events where status = 'pending' and received_at < now() - interval '15 minutes') as stuck,
     (select count(*)::int from events e join accounts a on a.id = e.account_id and a.is_active
-      where e.status = 'matched_failed' and e.processed_at > now() - interval '1 hour') as failures`) as unknown as { stuck: number; failures: number }[];
+      where e.status = 'matched_failed' and e.processed_at > now() - interval '1 hour') as failures,
+    (select count(*)::int from events where received_at > now() - interval '24 hours' and raw_payload ? 'recovered') as recovered`) as unknown as { stuck: number; failures: number; recovered: number }[];
   const demo = process.env.MANOCHAT_MODE === 'demo';
   const list = (await db.select().from(accounts).where(eq(accounts.isActive, true)).orderBy(accounts.createdAt))
     .filter(account => (account.igUserId === 'demo') === demo)
@@ -28,7 +29,7 @@ export async function readHealth() {
   const queue = { stuck: work.stuck, ok: work.stuck === 0 };
   const sending = { failures: work.failures, ok: work.failures < 3 };
   return {
-    worker, queue, sending, accounts: list,
+    worker, queue, sending, recovered: work.recovered, accounts: list,
     ok: worker.ok && queue.ok && sending.ok && (demo || connectedMode()) && list.length > 0 && list.every(account => !account.problem)
   };
 }

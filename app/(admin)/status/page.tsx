@@ -33,7 +33,7 @@ function accountState({ problem, expiresAt, validatedAt }: Account) {
 
 export default async function StatusPage() {
   const [health, failures] = await Promise.all([readHealth(), recentFailures()]);
-  const { worker, queue, sending, accounts } = health;
+  const { worker, queue, sending, recovered, accounts } = health;
   return (
     <div className="max-w-3xl space-y-6">
       <h1 className="flex items-center gap-2 text-xl font-semibold"><Stethoscope className="size-5 text-muted-foreground" /> Diagnóstico</h1>
@@ -52,6 +52,11 @@ export default async function StatusPage() {
           <Check ok={sending.ok} name="Envios">
             {sending.failures ? plural(sending.failures, 'falha', 'falhas') + ' de envio na última hora.' : 'Nenhuma falha na última hora.'}
           </Check>
+          {process.env.MANOCHAT_MODE === 'live' && (
+            <Check ok name="Comentários sem aviso da Meta">
+              {recovered ? `A busca encontrou ${plural(recovered, 'comentário', 'comentários')} nas últimas 24 horas. Se o número crescer, confira a assinatura do webhook no app da Meta.` : 'Nenhum nas últimas 24 horas.'}
+            </Check>
+          )}
           {accounts.map(account => (
             <Check key={account.id} ok={!account.problem} name={'@' + account.igUsername}>
               {accountState(account)} <Link href={'/settings?account=' + account.id} className="underline">Abrir configurações</Link>

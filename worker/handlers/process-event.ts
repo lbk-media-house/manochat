@@ -125,7 +125,10 @@ export async function processEvent(eventId: string): Promise<void> {
     or(isNull(kwTable.mediaId), mediaId ? eq(kwTable.mediaId, mediaId) : undefined)
   )).orderBy(kwTable.createdAt, kwTable.id);
   // A liberação nunca autoriza a resposta de outra regra, mesmo se a original foi excluída.
-  const eligible = force ? rules.filter(rule => rule.id === event.matchedKeywordId) : rules;
+  // Um comentário achado pela busca pode ser anterior à regra.
+  const recovered = (event.rawPayload as { recovered?: string } | null)?.recovered;
+  const eligible = force ? rules.filter(rule => rule.id === event.matchedKeywordId)
+    : recovered ? rules.filter(rule => rule.updatedAt <= new Date(recovered)) : rules;
   const specific = mediaId ? matchKeyword(event.rawText, eligible.filter(rule => rule.mediaId === mediaId)) : null;
   const match = specific ?? matchKeyword(event.rawText, eligible.filter(rule => rule.mediaId === null));
   if (!match) {

@@ -19,6 +19,10 @@ it('lê comentários e ignora campos desconhecidos',()=>{
  expect(event).toHaveLength(1); expect(event[0]).toMatchObject({eventType:'comment',metaObjectId:'4',fromIgUserId:'3',rawPayload:{value:{parent_id:'5'}}});
  expect(JSON.stringify(event)).not.toContain('extra');
 });
+it('associa o comentário de um anúncio à publicação impulsionada',()=>{
+ const event=parseEvents(wrap({changes:[{field:'comments',value:{id:'2',from:{id:'3'},text:'guia',media:{id:'40',ad_id:'9',original_media_id:'4'}}}]}));
+ expect(event[0].metaObjectId).toBe('4');
+});
 it.each([['dm',{}],['mention',{attachments:[{type:'story_mention'}]}],['story_reply',{reply_to:{story:{id:'2'}}}] ] as const)('lê %s',(eventType,extra)=>{
  const event=parseEvents(wrap({messaging:[{sender:{id:'2'},recipient:{id:'1'},message:{mid:'3',text:'guia',...extra}}]}));
  expect(event[0]).toMatchObject({eventType,metaEventId:'3',rawText:'guia'});

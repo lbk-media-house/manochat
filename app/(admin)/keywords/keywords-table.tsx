@@ -11,6 +11,7 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@
 import { extractUrl } from '@/lib/extract-url';
 import { formatDateTime } from '@/lib/format-date';
 import { deleteKeyword, toggleActive } from './actions';
+import { NEXT_POST } from '@/lib/next-post';
 
 export type KeywordRow = {
   id: string;
@@ -25,6 +26,7 @@ export type KeywordRow = {
   clicks: { sent: number; clicked: number } | null;
   lastSentAt: string | null;
   isActive: boolean;
+  mediaId: string | null;
   mediaPermalink: string | null;
   mediaShortcode: string | null;
 };
@@ -150,7 +152,7 @@ export function KeywordsTable({ rows, showAccount }: { rows: KeywordRow[]; showA
                 <TableCell>
                   {r.mediaShortcode
                     ? <a href={r.mediaPermalink ?? '#'} target="_blank" rel="noreferrer" className="underline">{r.mediaShortcode}</a>
-                    : <span className="text-muted-foreground">Todos</span>}
+                    : <span className="text-muted-foreground">{r.mediaId === NEXT_POST ? 'Próxima publicação' : r.mediaId ? 'Uma publicação' : 'Todos'}</span>}
                 </TableCell>
                 <TableCell className="tabular-nums">{r.timesSent}</TableCell>
                 <TableCell className="tabular-nums">

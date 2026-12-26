@@ -26,6 +26,7 @@ const commentValueSchema = z.object({
   from: fromSchema.optional(),
   media: z.object({
     id: z.string().optional(),
+    original_media_id: z.string().optional(),
     media_product_type: z.string().optional()
   }).passthrough().optional()
 }).passthrough();
@@ -115,7 +116,8 @@ export function parseEvents(payload: unknown): ParsedEvent[] {
             eventType: 'comment',
             notificationTime: entry.time,
             metaEventId: v.id ?? null,
-            metaObjectId: v.media?.id ?? null,
+            // Em um anúncio, a regra e a contagem valem para a publicação impulsionada.
+            metaObjectId: v.media?.original_media_id ?? v.media?.id ?? null,
             fromIgUserId: v.from?.id ?? '',
             fromUsername: v.from?.username ?? null,
             rawText: v.text ?? null,

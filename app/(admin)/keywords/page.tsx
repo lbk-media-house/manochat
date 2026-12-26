@@ -21,6 +21,7 @@ export default async function KeywordsPage() {
     button: sql<string | null>`(select url from links where links.keyword_id = ${keywords.id} and links.position = 0 limit 1)`,
     lastSentAt: keywords.lastSentAt,
     isActive: keywords.isActive,
+    mediaId: keywords.mediaId,
     mediaPermalink: igMedia.permalink,
     mediaShortcode: igMedia.shortcode,
   }).from(keywords)
@@ -40,6 +41,7 @@ export default async function KeywordsPage() {
     clicks: clicks.get(r.id) ?? null,
     lastSentAt: r.lastSentAt ? r.lastSentAt.toISOString() : null,
     isActive: r.isActive,
+    mediaId: r.mediaId,
     mediaPermalink: r.mediaPermalink,
     mediaShortcode: r.mediaShortcode,
   }));
