@@ -3,7 +3,7 @@ import { accounts, db, keywords, igMedia } from '@/lib/db';
 import { selectedAccount } from '@/lib/accounts';
 import { ruleClicks } from '@/lib/links';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { KeyRound, Plus } from 'lucide-react';
+import { FileUp, KeyRound, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { KeywordsTable, type KeywordRow } from './keywords-table';
 
@@ -50,7 +50,10 @@ export default async function KeywordsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-y-3">
         <h1 className="text-xl font-semibold flex items-center gap-2"><KeyRound className="w-5 h-5 text-muted-foreground" /> Palavras-chave</h1>
-        <Button nativeButton={false} render={<Link href="/keywords/new" />} size="sm"><Plus /> Nova palavra</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button nativeButton={false} render={<Link href="/keywords/import" />} size="sm" variant="outline"><FileUp /> Importar planilha</Button>
+          <Button nativeButton={false} render={<Link href="/keywords/new" />} size="sm"><Plus /> Nova palavra</Button>
+        </div>
       </div>
       <KeywordsTable rows={serialized} showAccount={showAccount} />
     </div>
